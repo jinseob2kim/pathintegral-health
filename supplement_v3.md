@@ -1,8 +1,8 @@
-# Supplement: proofs, numerical checks, additional figures and tables
+# Supplement: proofs, numerical checks and additional tables
 
 **Path integrals with complex weights over patient histories: estimating the distribution of accumulated health under censoring**
 
-Jinseob Kim, Zarathu Co., Ltd., Seoul 05854, Republic of Korea. Version 3, 23 December 2026. Reference numbers are those of the paper.
+Jinseob Kim, Zarathu Co., Ltd., Seoul, Republic of Korea
 
 ## S1. Setting and notation
 
@@ -43,7 +43,7 @@ This is the Feynman–Kac equation with the imaginary potential \(-iu\,r\). If t
 
 ## S3. Proof of Proposition 2
 
-*Scalar weights.* Choose \(a\) with \(w(a)\ne0\). Then \(w(a)=w(a)w(0)\) gives \(w(0)=1\), and \(w(a)w(-a)=1\) shows that \(w\) has no zeros. Since \(|w(ka)|=|w(a)|^k\) is bounded for all integers \(k\), positive and negative, \(|w(a)|=1\) for every \(a\). A measurable homomorphism from the real line to the unit circle is continuous and therefore of the form \(e^{iua}\). If \(w\) is real, then \(w(a)=w(a/2)^2>0\) and \(|w(a)|=1\), so \(w\equiv1\).
+*Scalar weights.* Choose \(a\) with \(w(a)\ne0\). Then \(w(a)=w(a)w(0)\) gives \(w(0)=1\), and \(w(a)w(-a)=1\) shows that \(w\) has no zeros. Since \(|w(ka)|=|w(a)|^k\) is bounded for all integers \(k\), positive and negative, \(|w(a)|=1\) for every \(a\). A measurable homomorphism from the real line to the unit circle is continuous and therefore of the form \(e^{iua}\). If \(w\) is real, then \(w(a)=w(a/2)^2>0\) and \(|w(a)|=1\), so \(w\equiv1\). On the integers there is one more real-valued solution, \((-1)^a\), which is the phase at \(u=\pi\).
 
 *Matrix weights.* A measurable solution with \(w(0)=I\) is continuous, so \(w(a)=e^{aG}\) for a real matrix \(G\). An eigenvalue of \(G\) with nonzero real part makes \(e^{aG}\) unbounded as \(a\to\infty\) or \(a\to-\infty\). A nontrivial Jordan block of an imaginary eigenvalue gives polynomial growth. Boundedness therefore implies that \(G\) is diagonalizable over the complex numbers with purely imaginary eigenvalues. For a real matrix the nonzero ones occur in pairs \(\pm iu_k\). On the corresponding real two-dimensional invariant subspace, \(G\) is similar to \(u_k\begin{pmatrix}0&-1\\1&0\end{pmatrix}\), whose exponential is the rotation through the angle \(u_ka\). On the kernel of \(G\) the weight is 1. The rotation through \(u_ka\) is multiplication by \(e^{iu_ka}\) under the identification of the plane with the complex numbers. \(\square\)
 
@@ -53,13 +53,21 @@ On the integers, a multiplicative weight is determined by \(x=w(1)\), and \(w(a)
 
 (a) For \(x_j=e^{2\pi ij/N}\), \(V^*V=N\,I\). All singular values equal \(\sqrt N\).
 
-(b) Let the nodes be real, \(M\ge N\), and let \(D=\mathrm{diag}(\delta_1,\dots,\delta_M)\) be any row scaling for which \(DV\) has full column rank. The matrix \(H=(DV)^\top(DV)\) has entries \(H_{ab}=\sum_j\delta_j^2x_j^{a+b}\). It is a real positive definite Hankel matrix. For \(N\ge3\), Beckermann [26] proved \(\kappa_2(H)\ge\gamma^{N-1}/(16N)\) with \(\gamma=\exp(4G/\pi)\) and \(G\) Catalan's constant. Since \(\kappa_2(DV)=\kappa_2(H)^{1/2}\), the claim follows. For \(N\le2\) the bound is below 1 and holds trivially. \(\square\)
+(b) Let the nodes be real, \(M\ge N\), and let \(D=\mathrm{diag}(\delta_1,\dots,\delta_M)\) be any row scaling for which \(DV\) has full column rank. The matrix \(H=(DV)^\top(DV)\) has entries \(H_{ab}=\sum_j\delta_j^2x_j^{a+b}\). It is a real positive definite Hankel matrix. For \(N\ge3\), Beckermann (2000) proved \(\kappa_2(H)\ge\gamma^{N-1}/(16N)\) with \(\gamma=\exp(4G/\pi)\) and \(G\) Catalan's constant. Since \(\kappa_2(DV)=\kappa_2(H)^{1/2}\), the claim follows. For \(N\le2\) the bound is below 1 and holds trivially. \(\square\)
 
 *Scope.* If \(b\) is computed exactly from an estimated law of histories, then \(V^{-1}b\) is the same estimated distribution for every invertible \(V\). The proposition therefore says nothing about sampling error. It bounds how much rounding errors in \(b\) can be amplified. For Figure 2, the rows of \(V\) were scaled to unit length. The condition number is the product of the largest singular values of \(V\) and of its inverse, whose entries were calculated in 400-bit arithmetic.
 
-## S5. Proof of Proposition 4
+## S5. An error bound for the Markov path sum
 
-Let \(\mathcal F_{d-}\) be the history of all patients up to day \(d\), including the rewards \(r_x\) of that day but not its transitions and the rewards \(c_{xy}\) attached to them. Under the Markov assumption, and if censoring is sequentially independent (condition (a) in Section S6), the patients at risk in state \(x\) on day \(d\) make independent transitions with probabilities \(d\Lambda_{xy}(d)\) given \(\mathcal F_{d-}\). Write \(J_x(d)=\mathbf 1\{Y_x(d)>0\}\), read \(J_x(d)/Y_x(d)\) as 0 if \(Y_x(d)=0\), and \(\xi_{xy}(u;d)=e^{iuc_{xy}}B_y(u;d)-B_x(u;d)\) for the true amplitudes. Then \(|\xi_{xy}|\le2\).
+**Proposition S1 (error bound).** Suppose the process is Markov, censoring is sequentially independent, and with probability one some patient is under observation in every non-absorbing state that is still occupied according to the estimate. Then for every real \(u\)
+
+\[
+E|\hat\varphi(u)-\varphi(u)|^2\le\frac1n+4\,E\sum_{d=1}^m\sum_x\frac{\hat p_x(d-)^2}{Y_x(d)}\,d\Lambda_{x\cdot}(d),
+\]
+
+where \(\hat p_x(d-)\) is the estimated probability of being in state \(x\) during day \(d\), \(Y_x(d)=\sum_iY_{ix}(d)\) and \(d\Lambda_{x\cdot}=\sum_{y\neq x}d\Lambda_{xy}\); terms with \(Y_x(d)=0\) are 0. With complete follow-up the bound is \((1+4\nu)/n\), where \(\nu\) is the expected number of transitions per patient. The same bound holds for \(E\sum_k(\hat p_k-p_k)^2\).
+
+**Proof.** Let \(\mathcal F_{d-}\) be the history of all patients up to day \(d\), including the rewards \(r_x\) of that day but not its transitions and the rewards \(c_{xy}\) attached to them. Under the Markov assumption, and if censoring is sequentially independent (condition (a) in Section S6), the patients at risk in state \(x\) on day \(d\) make independent transitions with probabilities \(d\Lambda_{xy}(d)\) given \(\mathcal F_{d-}\). Write \(J_x(d)=\mathbf 1\{Y_x(d)>0\}\), read \(J_x(d)/Y_x(d)\) as 0 if \(Y_x(d)=0\), and \(\xi_{xy}(u;d)=e^{iuc_{xy}}B_y(u;d)-B_x(u;d)\) for the true amplitudes. Then \(|\xi_{xy}|\le2\).
 
 Replacing the estimated matrices by the true ones one day at a time (Duhamel's formula) gives
 
@@ -82,7 +90,7 @@ With complete follow-up, \(\hat p_x(d-)=Y_x(d)/n\) for every non-absorbing state
 
 *Empty risk sets.* If a state is still occupied according to \(\hat p\) but nobody is under observation in it, (S2) contains the additional term \(B(u)=-\sum_{d}\sum_x\{1-J_x(d)\}\hat\alpha_x(u;d)\sum_{y\ne x}\xi_{xy}(u;d)d\Lambda_{xy}(d)\), with \(|B(u)|\le2\sum_d\sum_x\{1-J_x(d)\}\hat p_x(d-)\,d\Lambda_{x\cdot}(d)\). If \(V\) is the bound of the proposition, then \(E|\hat\varphi(u)-\varphi(u)|^2\le\{V^{1/2}+(E|B(u)|^2)^{1/2}\}^2\).
 
-*Check.* In 2,000 replicates of 200 patients from the control arm of scenario A without censoring (\(\nu=2.89\)), the largest mean squared error over all frequencies was 0.0042, and the sum over the lattice was 0.0004. The bound is \((1+4\nu)/n=0.063\). The bound is conservative. Its purpose is to show that the error does not depend on \(N\) or on the scale of the rewards. With complete follow-up it depends on \(m\) only through the expected number of transitions.
+*Check.* In 2,000 replicates of 200 patients from the control arm of scenario A without censoring (\(\nu=2.89\)), the largest mean squared error over all frequencies was 0.0042, and the sum over the lattice was 0.0004. The bound is \((1+4\nu)/n=0.063\). The bound is conservative. Its purpose is to show that the error can be bounded whatever \(N\) and the scale of the rewards. With complete follow-up the bound depends on \(m\) only through the expected number of transitions.
 
 ## S6. Proof of Theorem 1 and its consequences
 
@@ -106,7 +114,7 @@ M_i(d)-M_i(d-1)=e^{iuA_i(0,d-1)}\sum_{y\ne x}\hat\kappa_{xy}(u;d)\{dN_{ixy}(d)-d
 
 Multiply by \(1/\hat G_i(d)\) and sum over days and patients. The remaining term is \(n^{-1}\sum_iM_i(0)=\sum_x\hat\pi_{0x}\hat B_x(u;0)=\hat\varphi(u)\). \(\square\)
 
-**Relation to one-step estimation.** Let \(D_i(u)\) be the summand of \(\hat\varphi_{\mathrm{DR}}(u)\). The model of Section S7 does not restrict the law of the histories. If the process is Markov, \(D_i(u)-\varphi(u)\), evaluated at the true transition probabilities and the true weights, is the efficient influence function for \(E(e^{iuA})\) in this model. Evaluated at the fitted Markov model and the fitted censoring distribution, this function has the average \(\hat\varphi_{\mathrm{DR}}(u)-\hat\varphi(u)\) over the patients. The doubly robust path sum is therefore the one-step estimator that starts from the Markov path sum, and Theorem 1 describes its correction term. The identity of the theorem itself holds for any positive weights. For histories in continuous time with several types of events, Rytgaard et al. [31] derive the efficient influence function of the mean outcome under an intervention. Besides a baseline term and a term for the measurement of covariates, it contains a term for each type of event except censoring: the change of the predicted outcome at such an event, multiplied by a weight and integrated with respect to the martingale of these events. Equation (S3), divided by \(\hat G_i(d)\), is the analogue of the terms for the events on the daily grid, for the outcome \(e^{iuA}\). The baseline term \(M_i(0)-\hat\varphi(u)\) has average 0. Two properties of the present problem turn the correction into a covariance. The change of the prediction is the phase \(e^{iuA_i(0,d-1)}\) times a factor that all patients in the risk set share, and the residuals \(dN_{ixy}(d)-d\hat\Lambda_{xy}(d)\) add up to zero in each risk set.
+**Relation to one-step estimation.** Let \(D_i(u)\) be the summand of \(\hat\varphi_{\mathrm{DR}}(u)\). The model of Section S7 does not restrict the law of the histories. If the process is Markov, \(D_i(u)-\varphi(u)\), evaluated at the true transition probabilities and the true weights, is the efficient influence function for \(E(e^{iuA})\) in this model. Evaluated at the fitted Markov model and the fitted censoring distribution, this function has the average \(\hat\varphi_{\mathrm{DR}}(u)-\hat\varphi(u)\) over the patients. The doubly robust path sum is therefore the one-step estimator that starts from the Markov path sum, and Theorem 1 describes its correction term. The identity of the theorem itself holds for any positive weights. For histories in continuous time with several types of events, Rytgaard, Gerds, and van der Laan (2022) derive the efficient influence function of the mean outcome under an intervention. Besides a baseline term and a term for the measurement of covariates, it contains a term for each type of event except censoring: the change of the predicted outcome at such an event, multiplied by a weight and integrated with respect to the martingale of these events. Equation (S3), divided by \(\hat G_i(d)\), is the analogue of the terms for the events on the daily grid, for the outcome \(e^{iuA}\). The baseline term \(M_i(0)-\hat\varphi(u)\) has average 0. Two properties of the present problem turn the correction into a covariance. The change of the prediction is the phase \(e^{iuA_i(0,d-1)}\) times a factor that all patients in the risk set share, and the residuals \(dN_{ixy}(d)-d\hat\Lambda_{xy}(d)\) add up to zero in each risk set.
 
 **Parts by type of transition, and the theorem without complex numbers.** The right side is a sum over \(x\) and \(y\), and the Fourier inversion is linear. Each type of transition therefore has its own part of the difference between the two estimates of \(\Pr(A>a)\), at every \(a\). To see what a part measures, let \(\hat b_x(k;d)\) be the probability in the fitted Markov model that the outcome of the days \(d+1,\dots,m\) exceeds \(k\), given state \(x\) after the transitions of day \(d\). The characteristic function of this outcome is \(\hat B_x(u;d)\). Multiplication by \(e^{iuA_i(0,d)}\) shifts the distribution by \(A_i(0,d)\). Inverting the theorem term by term shows that \(\hat\Pr_{\mathrm{DR}}(A>a)-\hat\Pr(A>a)\) is equal to
 
@@ -116,7 +124,7 @@ Multiply by \(1/\hat G_i(d)\) and sum over days and patients. The remaining term
 
 where \(A'_i(d)=A_i(0,d-1)+r_x\). No complex number appears, and the terms can be calculated by propagating all pairs of state and accumulated outcome. The bracket is the change of the predicted probability at a transition from \(x\) to \(y\). It depends on the past through \(A'_i(d)\), so a part consists of covariances, within risk sets, between a weighted function of the accumulated past and this transition. With common weights the past enters only through \(A'_i(d)\); with state-specific weights it also enters through \(\hat G_i(d)\). With phases the function is \(e^{iuA_i(0,d-1)}\) at every frequency and for every threshold, and it separates from the future.
 
-In the cirrhosis trial, take \(a\) just below five years. For \(d<m\) the bracket for transitions out of the normal state is \(-\hat b_1\) if all days so far were normal and 0 otherwise, and for transitions out of the low state it is 0. On the last day the outcome is complete, and the bracket is 0 for all transitions. For \(a=0\) the bracket is 0 as soon as one normal day has been collected, so only patients in the low state without an earlier normal value contribute. This is why half of the parts in Table 6 are 0.
+In the cirrhosis trial, take \(a\) just below five years. For \(d<m\) the bracket for transitions out of the normal state is \(-\hat b_1\) if all days so far were normal and 0 otherwise, and for transitions out of the low state it is 0. On the last day the outcome is complete, and the bracket is 0 for all transitions. For \(a=0\) the bracket is 0 as soon as one normal day has been collected, so only patients in the low state without an earlier normal value contribute. This is why half of the parts in Table 5 are 0.
 
 **Zhao–Tsiatis estimator.** Let all rewards be nonnegative, and 0 in absorbing states, and let \(a\ge0\). Let \(R_i(d)=\mathbf 1\{i\text{ under observation on day }d\}/\hat G_i(d)\) and put \(\hat B\equiv1\) in the definition of \(\hat\varphi_{\mathrm{DR}}\). Then \(M_i(d)=e^{iuA_i(0,d)}\) is the Fourier transform of a unit mass at \(A_i(0,d)\). The inverse transform therefore gives the estimate
 
@@ -124,9 +132,9 @@ In the cirrhosis trial, take \(a\) just below five years. For \(d<m\) the bracke
 \frac1n\sum_i\sum_{d=1}^mR_i(d)\bigl[\mathbf 1\{A_i(0,d)>a\}-\mathbf 1\{A_i(0,d-1)>a\}\bigr]
 \]
 
-of \(\Pr(A>a)\). \(A_i(0,d)\) starts at 0 and does not decrease in \(d\), so the bracket is 1 on the day \(T_i(a)\) on which the accumulated outcome first exceeds \(a\) and 0 on all other days. The result is \(n^{-1}\sum_i\mathbf 1\{T_i(a)\text{ observed}\}/\hat G_i(T_i(a))\), the form of the estimator of Zhao and Tsiatis [4]. \(\square\)
+of \(\Pr(A>a)\). \(A_i(0,d)\) starts at 0 and does not decrease in \(d\), so the bracket is 1 on the day \(T_i(a)\) on which the accumulated outcome first exceeds \(a\) and 0 on all other days. The result is \(n^{-1}\sum_i\mathbf 1\{T_i(a)\text{ observed}\}/\hat G_i(T_i(a))\), the form of the estimator of Zhao and Tsiatis (1997). \(\square\)
 
-In the original estimator the censoring distribution is estimated separately for each \(a\), by the Kaplan–Meier method for the censoring time, with the follow-up of a patient ending when the outcome passes \(a\) or, if it never does, at death or the horizon [6]. On the grid the outcome passes \(a\) on the first day on which it is larger than \(a\), and a passage on the day of censoring counts as observed, because the reward of a day is earned before a censoring at its end. The formula above uses one set of weights for all thresholds, because the weight of a day cannot depend on \(a\) when the inversion is applied to the sum over days. If the model for the censoring hazards is correct, both versions are consistent. The simulations use the version with separate estimation, for state-specific weights with one censoring hazard per state, and Table S4 compares the two.
+In the original estimator the censoring distribution is estimated separately for each \(a\), by the Kaplan–Meier method for the censoring time, with the follow-up of a patient ending when the outcome passes \(a\) or, if it never does, at death or the horizon (van der Laan and Hubbard 1999). On the grid the outcome passes \(a\) on the first day on which it is larger than \(a\), and a passage on the day of censoring counts as observed, because the reward of a day is earned before a censoring at its end. The formula above uses one set of weights for all thresholds, because the weight of a day cannot depend on \(a\) when the inversion is applied to the sum over days. If the model for the censoring hazards is correct, both versions are consistent. The simulations use the version with separate estimation, for state-specific weights with one censoring hazard per state, and Table S4 compares the two.
 
 **Relation to the usual form.** Let \(\hat G_i(d)=\prod_{v<d}\{1-d\hat\Lambda^C_i(v)\}\), where \(d\hat\Lambda^C_i(v)\) is the estimated censoring hazard at the end of day \(v\), so that \(\hat G_i(1)=1\). Summation by parts turns the estimator into
 
@@ -134,9 +142,9 @@ In the original estimator the censoring distribution is estimated separately for
 \hat\varphi_{\mathrm{DR}}(u)=\frac1n\sum_i\Bigl[\frac{\Delta_ie^{iuA_i}}{\hat G_i}+\sum_{v}\frac{M_i(v)}{\hat G_i(v+1)}\,dM^C_i(v)\Bigr],
 \]
 
-where \(\Delta_i=1\) if the outcome is complete, \(\hat G_i\) is the weight at the end of observation, and \(dM^C_i(v)\) is the estimated censoring residual: 1 if the patient is censored at the end of day \(v\) and 0 otherwise, minus \(d\hat\Lambda^C_i(v)\) if the patient was at risk of censoring then. This is the standard augmented inverse-probability-weighted estimator [6,30].
+where \(\Delta_i=1\) if the outcome is complete, \(\hat G_i\) is the weight at the end of observation, and \(dM^C_i(v)\) is the estimated censoring residual: 1 if the patient is censored at the end of day \(v\) and 0 otherwise, minus \(d\hat\Lambda^C_i(v)\) if the patient was at risk of censoring then. This is the standard augmented inverse-probability-weighted estimator (Robins and Rotnitzky 1992; van der Laan and Hubbard 1999).
 
-**One-step estimator of van der Laan and Hubbard.** On the daily grid the estimator of [6] is
+**One-step estimator of van der Laan and Hubbard.** On the daily grid the estimator of van der Laan and Hubbard (1999) is
 
 \[
 \hat\Pr(A\le a)=\frac1n\sum_i\Bigl[\frac{\Delta_i\mathbf 1\{A_i\le a\}}{\hat G_i}+\sum_v\frac{\mathbf 1\{A_i(0,v)\le a\}\,\hat f_i(a,v)}{\hat G_i(v+1)}\,dM^C_i(v)\Bigr],
@@ -148,7 +156,7 @@ where \(\hat f_i(a,v)\) estimates \(\Pr(A\le a)\) given the past of patient \(i\
 
 **Consequence (ii), equal means.** The mean is \(-i\) times the derivative of the characteristic function at \(u=0\). At \(u=0\) all \(\hat B\) equal 1, so \(\hat\kappa_{xy}(0;d)=0\). The derivative of the right side of Theorem 1 at 0 is therefore the sum of \(\hat\kappa'_{xy}(0;d)\,\hat G(d)^{-1}\sum_iY_{ix}(d)\{dN_{ixy}(d)-d\hat\Lambda_{xy}(d)\}\), which is 0 for common weights. The argument fails for the second derivative, so variances and all other features of the distribution can differ.
 
-**Consequence (iii), state occupation.** Replace the terminal condition \(B_x(u;m)=1\) by \(B_x(u;m)=h(x)\). The theorem holds without change and describes the estimation of \(E\{e^{iuA}h(X(m))\}\). At \(u=0\) and with common weights the inner sums vanish. For \(h(x)=\mathbf 1\{x=y\}\) this is the identity between the Aalen–Johansen estimator and its augmented weighted version given by Mao [32].
+**Consequence (iii), state occupation.** Replace the terminal condition \(B_x(u;m)=1\) by \(B_x(u;m)=h(x)\). The theorem holds without change and describes the estimation of \(E\{e^{iuA}h(X(m))\}\). At \(u=0\) and with common weights the inner sums vanish. For \(h(x)=\mathbf 1\{x=y\}\) this is the identity between the Aalen–Johansen estimator and its augmented weighted version given by Mao (2026a).
 
 **Consequence (iv), double robustness.** Fix the grid, let the patients be independent and identically distributed, and assume the following.
 
@@ -210,11 +218,11 @@ If the censoring model is correct, \(E\{R_i(v)-R_i(v+1)\mid\text{past}\}=0\) for
 \frac{\Delta_ie^{iuA_i}}{G_i}+\sum_v\frac{E(e^{iuA_i}\mid\text{course up to day }v)}{G_i(v+1)}\,dM^C_i(v)-\varphi(u).
 \]
 
-This is the efficient influence function for \(E(e^{iuA})\) in the model in which censoring is sequentially independent and the law of the histories is not restricted [5,6,30]. By linearity the same holds for every probability \(\Pr(A>a)\). The doubly robust estimator therefore attains the semiparametric bound of this model under the following conditions: the histories are independent and identically distributed on a fixed grid, conditions (a) to (c) of consequence (iv) hold, the process is Markov given the recorded states, and the weights are correct. If the process is Markov but the weights are wrong, the estimator is consistent but in general does not attain the bound. The same is true if the weights are correct but the process is not Markov. If the Markov assumption is made part of the model, the bound can be smaller. The Markov path sum uses this assumption, and it was more precise when the assumption held (scenarios A and C in Table S1).
+This is the efficient influence function for \(E(e^{iuA})\) in the model in which censoring is sequentially independent and the law of the histories is not restricted (Robins and Rotnitzky 1992; van der Laan and Hubbard 1999; Zhao and Tsiatis 1999); see also Mao (2026b) for the probability of a given region of outcomes. By linearity the same holds for every probability \(\Pr(A>a)\). The doubly robust estimator therefore attains the semiparametric bound of this model under the following conditions: the histories are independent and identically distributed on a fixed grid, conditions (a) to (c) of consequence (iv) hold, the process is Markov given the recorded states, and the weights are correct. If the process is Markov but the weights are wrong, the estimator is consistent but in general does not attain the bound. The same is true if the weights are correct but the process is not Markov. If the Markov assumption is made part of the model, the bound can be smaller. The Markov path sum uses this assumption, and it was more precise when the assumption held (scenarios A and C in Table S1).
 
 In general no part of \(\psi^{\mathrm{DR}}_i\) can be left out, and the standard error is valid for the limit of \(\hat\varphi_{\mathrm{DR}}\), which is \(\varphi\) if either model holds. In the simulations the average standard error of the doubly robust estimates was between 0.96 and 1.03 times their standard deviation, with correct and with incorrect weights.
 
-*Zhao–Tsiatis estimator.* The confidence intervals use the influence function of the weighted mean, with a correction for the censoring hazards estimated for each threshold that has the form of the last term of \(\psi^{\mathrm{DR}}_i\). This covers common and state-specific weights. For common weights Zhao and Tsiatis gave a variance estimator [4], equation (3.4). Its version for the daily grid is as follows. For a fixed \(a\) let \(T_i\) be the day on which the outcome of patient \(i\) passes \(a\), or the last day of observation if it does not. Let \(B_i=1\) if it passes \(a\) under observation and 0 otherwise. Let \(dN^C(v)\) be the number of patients who are censored at the end of day \(v\) without having passed \(a\), let \(\hat K(v)\) be the Kaplan–Meier estimate of the probability of being uncensored after day \(v\) from these data, and \(\hat K(v-)=\hat K(v-1)\). Let \(\hat S_T(v)\) be the Kaplan–Meier estimate of the probability that the day on which \(a\) is passed, or on which it is settled by death or the horizon that \(a\) is not passed, is later than \(v\). With
+*Zhao–Tsiatis estimator.* The confidence intervals use the influence function of the weighted mean, with a correction for the censoring hazards estimated for each threshold that has the form of the last term of \(\psi^{\mathrm{DR}}_i\). This covers common and state-specific weights. For common weights Zhao and Tsiatis (1997) gave a variance estimator, their equation (3.4). Its version for the daily grid is as follows. For a fixed \(a\) let \(T_i\) be the day on which the outcome of patient \(i\) passes \(a\), or the last day of observation if it does not. Let \(B_i=1\) if it passes \(a\) under observation and 0 otherwise. Let \(dN^C(v)\) be the number of patients who are censored at the end of day \(v\) without having passed \(a\), let \(\hat K(v)\) be the Kaplan–Meier estimate of the probability of being uncensored after day \(v\) from these data, and \(\hat K(v-)=\hat K(v-1)\). Let \(\hat S_T(v)\) be the Kaplan–Meier estimate of the probability that the day on which \(a\) is passed, or on which it is settled by death or the horizon that \(a\) is not passed, is later than \(v\). With
 
 \[
 \hat S(a)=\frac1n\sum_i\frac{B_i}{\hat K(T_i-)},\qquad
@@ -229,7 +237,7 @@ the estimated variance of \(\hat S(a)\) is
 
 We set \(\hat g(v)=0\) if \(\hat S_T(v)=0\). The published formula is written for continuous time and has \(\hat K(v)^2\) in the denominator. The product \(\hat K(v-)\hat K(v)\) allows for several censorings on one day. In this form the variance estimator is identical to our calculation (Section S10).
 
-*One-step estimator.* The confidence intervals of the one-step estimator use equation (12) of [6]: the variance is the mean square of the estimated influence function divided by \(n\). The influence function is the summand of the estimator with the estimated weights and predictions inserted, minus the first-stage estimate (the mean of the first terms alone). With correct weights it is asymptotically correct if the working model is correct and conservative otherwise.
+*One-step estimator.* The confidence intervals of the one-step estimator use equation (12) of van der Laan and Hubbard (1999): the variance is the mean square of the estimated influence function divided by \(n\). The influence function is the summand of the estimator with the estimated weights and predictions inserted, minus the first-stage estimate (the mean of the first terms alone). With correct weights it is asymptotically correct if the working model is correct and conservative otherwise.
 
 *Two arms.* The win probability is linear in the distribution of each arm: \(\mathrm{WP}=\sum_kp_{1k}h_0(k)\) with \(h_0(k)=\Pr(A_0<k)+\frac12\Pr(A_0=k)\), and similarly for the other arm. In large samples its variance is the sum of the variances of the two linear summaries. The same holds for \(\Pr(A_1>A_0)\), \(\Pr(A_1=A_0)\) and \(\Pr(A_1-A_0\ge\delta)\).
 
@@ -237,29 +245,29 @@ We set \(\hat g(v)=0\) if \(\hat S_T(v)=0\). The published formula is written fo
 
 *Median.* Let \(\hat F\) be the estimated distribution function and \(\hat L,\hat U\) its pointwise 95% confidence limits. The estimate and its confidence limits are the smallest values at which \(\hat F\), \(\hat U\) and \(\hat L\), sorted in increasing order, reach one half. For a discrete outcome the interval contains the estimate. We have no general proof of its coverage. In the simulations it contained the true median of the control arm in 94.4–96.4% of replicates for the doubly robust estimator with state-specific weights.
 
-*Markov check.* Let \(\hat D(a)\) be the difference between the doubly robust and the Markov path sum estimate of \(\Pr(A>a)\) with common weights, and \(\delta_i(a)\) the difference of the two influence functions. If the process is Markov and the conditions of consequence (iv) hold, \(\hat D(a)\) tends to zero whatever the limit of the common weights is, and \(\delta_i\) accounts for the estimation of both sets of hazards. The statistic is \(\max_a|\hat D(a)|\). Its null distribution is approximated by \(\max_a|n^{-1}\sum_i\varepsilon_i\delta_i(a)|\) with independent standard normal \(\varepsilon_i\) [33] (2,000 draws for the examples, 300 in the simulations). If the two estimates agree up to rounding error (a difference below \(10^{-8}/n\), which is of smaller order than the sampling error), as in consequence (i), the program sets the P value to 1. This is a numerical convention for estimators that coincide in the data at hand and not part of the large-sample theory.
+*Markov check.* Let \(\hat D(a)\) be the difference between the doubly robust and the Markov path sum estimate of \(\Pr(A>a)\) with common weights, and \(\delta_i(a)\) the difference of the two influence functions. If the process is Markov and the conditions of consequence (iv) hold, \(\hat D(a)\) tends to zero whatever the limit of the common weights is, and \(\delta_i\) accounts for the estimation of both sets of hazards. The statistic is \(\max_a|\hat D(a)|\). Its null distribution is approximated by \(\max_a|n^{-1}\sum_i\varepsilon_i\delta_i(a)|\) with independent standard normal \(\varepsilon_i\) (Lin, Wei, and Ying 1993) (2,000 draws for the examples, 300 in the simulations). If the two estimates agree up to rounding error (a difference below \(10^{-8}/n\), which is of smaller order than the sampling error), as in consequence (i), the program sets the P value to 1. This is a numerical convention for estimators that coincide in the data at hand and not part of the large-sample theory.
 
 The size of the difference need not be the error of the Markov path sum. Example: let \(U\) and \(L\) be independent fair coin tosses that are known at entry as part of the initial state. Day 1 earns \(U\), all patients then share one state without reward on day 2, and day 3 earns \(L\). The process is not Markov. Suppose 90% of the patients with \(U=L\) and 10% of the others are still under observation after day 1. The Markov path sum gives the true probabilities 0.25, 0.50 and 0.25 for \(A=0,1,2\). The doubly robust estimator with common weights, which are wrong here, gives 0.45, 0.10 and 0.45.
 
 *Past and next transition in the cirrhosis trial.* The hazard ratios of Section 5.3 describe the recorded histories. They are from Cox models for the recorded change from normal to low, with days since randomization as the time scale, delayed entry at the start of each normal period, an indicator for having returned from a low value, and robust standard errors clustered by patient. Among placebo patients there were 49 changes in those with a normal value since entry (0.21 per patient-year) and 75 in those who had returned (0.38 per patient-year); under prednisone the numbers were 43 (0.19) and 64 (0.25). The test of proportional hazards gave P = 0.003 for placebo and P = 0.03 for prednisone, so the ratios are averages over follow-up. In the first year the ratio was 1.32 (95% CI 0.75–2.34) under placebo and 0.85 (0.45–1.60) under prednisone, thereafter 3.88 (2.15–7.01) and 2.06 (1.20–3.54). The cumulative hazard of leaving the normal state within five years, to a low value or death (Nelson–Aalen estimate), was 1.79 for all placebo patients in the normal state and 1.13 for those with a normal value since entry. Under prednisone it was 1.28 and 0.99.
 
-*Parts of the difference (Table 6).* The confidence intervals for the difference between the two path sums and for its parts are percentile intervals from 1,000 bootstrap samples of patients. The Aalen–Johansen estimate in Table 6 treats the first normal value as the event of interest and death without a normal value as the competing event; patients who start with a normal value have the event at time 0. Its target is the probability that the recorded normal time is above 0, as for the two path sums. One patient on prednisone had the first normal value on the day of death. It adds no time and is not counted. The parts in Table 6 use state-specific weights, so differences between the weights of patients could contribute to them. With common weights, where the past enters only through the accumulated outcome, they were almost the same: under placebo 6.3 and 1.1 points for a normal value at every visit and −3.4 and −0.8 points for one normal value or more, under prednisone 3.6, 0.2, −1.5 and 0.9 points.
+*Parts of the difference (Table 5).* The confidence intervals for the difference between the two path sums and for its parts are percentile intervals from 1,000 bootstrap samples of patients. The Aalen–Johansen estimate in Table 5 treats the first normal value as the event of interest and death without a normal value as the competing event; patients who start with a normal value have the event at time 0. Its target is the probability that the recorded normal time is above 0, as for the two path sums. One patient on prednisone had the first normal value on the day of death. It adds no time and is not counted. The parts in Table 5 use state-specific weights, so differences between the weights of patients could contribute to them. With common weights, where the past enters only through the accumulated outcome, they were almost the same: under placebo 6.3 and 1.1 points for a normal value at every visit and −3.4 and −0.8 points for one normal value or more, under prednisone 3.6, 0.2, −1.5 and 0.9 points.
 
-*Visits of the cirrhosis trial.* The values of the 2,968 visits are in the data set prothro of the R package JM [48]. A value below 70 was classified as low. With the last value carried forward, this rule returns the histories of the package mstate for all 488 patients. The visits followed the plan: the median time to the next visit was 3 months after entry and after the visit at about 3 months, 6 months after the visit at about 6 months and 12 months thereafter. The two packages give opposite treatment labels. We used those of mstate. The package timereg, which contains data of 446 of these patients, has the same labels, and only with these labels does the index rise more under prednisone than under placebo during the first three months, as the investigators reported [49] (mean change from entry to the visit closest to three months, if within 45 days of it: 15.2 points under prednisone and 0.4 under placebo).
+*Visits of the cirrhosis trial.* The values of the 2,968 visits are in the data set prothro of the R package JM (Rizopoulos 2010). A value below 70 was classified as low. With the last value carried forward, this rule returns the histories of the package mstate for all 488 patients. The visits followed the plan: the median time to the next visit was 3 months after entry and after the visit at about 3 months, 6 months after the visit at about 6 months and 12 months thereafter. The two packages give opposite treatment labels. We used those of mstate. The package timereg, which contains data of 446 of these patients, has the same labels, and only with these labels does the index rise more under prednisone than under placebo during the first three months, as the investigators reported (Christensen et al. 1985) (mean change from entry to the visit closest to three months, if within 45 days of it: 15.2 points under prednisone and 0.4 under placebo).
 
-For Table S10 a change found at a visit was placed at this visit (recorded histories), midway between this visit and the one before, or on the day after the earlier visit. Deaths and ends of follow-up have exact dates and were not moved. If at most one change happens between two visits, the time in the normal state is longest when changes to low are placed at the visit that found them and changes to normal on the day after the earlier visit, and shortest in the opposite case. The placement does not change the values at the visits. It can change who counts as normal for all five years, because a low value found after five years can be placed within them. This concerned three patients on placebo and one on prednisone. The first five rows of each block in Table S10 therefore describe the histories constructed with the given placement.
+For Table S11 a change found at a visit was placed at this visit (recorded histories), midway between this visit and the one before, or on the day after the earlier visit. Deaths and ends of follow-up have exact dates and were not moved. If at most one change happens between two visits, the time in the normal state is longest when changes to low are placed at the visit that found them and changes to normal on the day after the earlier visit, and shortest in the opposite case. The placement does not change the values at the visits. It can change who counts as normal for all five years, because a low value found after five years can be placed within them. This concerned three patients on placebo and one on prednisone. The first five rows of each block in Table S11 therefore describe the histories constructed with the given placement.
 
-The last row of each block in Table S10 is from a Markov model in continuous time in which the state is known only at the visits [45], fitted by maximum likelihood with the R package msm [47]. The transition intensities are constant between the planned visits at 0, 3, 6 and 12 months and thereafter, and the two death intensities change by the same factor from period to period. The model allows any number of changes between two visits. Its time in the normal state and its proportion without interruption refer to the index at all times and not to the recorded values. Deaths enter with their dates; a death on the day of a visit was placed half a day later (22 of the 225 deaths within five years). The model does not allow for memory. If all visits took place exactly as planned, it would give a normal value at every visit before five years, followed by survival to five years, for 6.5% of placebo patients. This is less than half of the 14.9% estimated from the recorded histories. The proportion with a truly normal value throughout may therefore be higher than the model says.
+The last row of each block in Table S11 is from a Markov model in continuous time in which the state is known only at the visits (Andersen, Hansen, and Keiding 1991), fitted by maximum likelihood with the R package msm (Jackson 2011). The transition intensities are constant between the planned visits at 0, 3, 6 and 12 months and thereafter, and the two death intensities change by the same factor from period to period. The model allows any number of changes between two visits. Its time in the normal state and its proportion without interruption refer to the index at all times and not to the recorded values. Deaths enter with their dates; a death on the day of a visit was placed half a day later (22 of the 225 deaths within five years). The model does not allow for memory. If all visits took place exactly as planned, it would give a normal value at every visit before five years, followed by survival to five years, for 6.5% of placebo patients. This is less than half of the 14.9% estimated from the recorded histories. The proportion with a truly normal value throughout may therefore be higher than the model says.
 
-*Consecutive visits (Table S11).* If the state, normal or low, followed a Markov process and were observed without error at visits whose timing does not depend on health, the probability of a low value at the second of two consecutive visits would depend on the state at the first visit, the time of this visit and the time between the two, but not on earlier values. The logistic models of Table S11 examine this for observed pairs whose first value was normal. They need no assumption about the state between the two visits, but they describe patients whose next visit took place, and they adjust for time in a given functional form. An association with earlier values is therefore a property of the observed values and need not be one of the underlying state. Adjustment for the value of the index at the first visit reduced the odds ratios, as one would expect if part of the association is information lost by the division at 70%.
+*Consecutive visits (Table S12).* If the state, normal or low, followed a Markov process and were observed without error at visits whose timing does not depend on health, the probability of a low value at the second of two consecutive visits would depend on the state at the first visit, the time of this visit and the time between the two, but not on earlier values. The logistic models of Table S12 examine this for observed pairs whose first value was normal. They need no assumption about the state between the two visits, but they describe patients whose next visit took place, and they adjust for time in a given functional form. An association with earlier values is therefore a property of the observed values and need not be one of the underlying state. Adjustment for the value of the index at the first visit reduced the odds ratios, as one would expect if part of the association is information lost by the division at 70%.
 
-*Monotone estimate.* Table S9 describes how far the doubly robust estimates are from proper distributions. The sorted estimate is also limited to values between 0 and 1. Sorting leaves the sum of \(\Pr(A>a)\) over the lattice, and hence the mean, unchanged unless values outside \([0,1]\) have to be cut off.
+*Monotone estimate.* Table S10 describes how far the doubly robust estimates are from proper distributions. The sorted estimate is also limited to values between 0 and 1. Sorting leaves the sum of \(\Pr(A>a)\) over the lattice, and hence the mean, unchanged unless values outside \([0,1]\) have to be cut off.
 
 *Total for a group of patients.* The distribution of the total of \(n\) independent patients with the same distribution is the inverse Fourier transform of \(\varphi(u)^n\) on a lattice of at least \(n(N-1)+1\) points. For the doubly robust estimator the sorted distribution is used. The confidence interval for a percentile is the nominal 95% percentile interval from 10,000 bootstrap samples of patients. It describes the uncertainty of the estimated distribution; the variation between groups is in the distribution of the total itself. In a small sample a state can lose all patients under observation while it is still occupied according to the estimate. The transitions of such days are set to 0, as in Section S1. In the COVID-19 example this happened before day 28 in 4.8% of the bootstrap samples. On day 28 itself it has no effect, because the outcome is then complete. Without these samples the interval for the 95th percentile of the total was 210–324 days instead of 209–323 (doubly robust) and remained 207–320 (Markov path sum). When all patients at risk in a state were censored on the same day, the pooled censoring hazard was used (Section S6). One of the two situations, on any day, occurred in 27.4% of the samples. Without all of these samples the intervals were 210–326 and 207–322 days.
 
-*Bootstrap comparison.* For the 102 quantities in Tables S6 and S8 other than medians (60 for single arms and 42 for comparisons of two arms), the influence-function standard error was between 0.94 and 1.09 times the standard deviation over 400 bootstrap samples of patients.
+*Bootstrap comparison.* For the 102 quantities in Tables S7 and S9 other than medians (60 for single arms and 42 for comparisons of two arms), the influence-function standard error was between 0.94 and 1.09 times the standard deviation over 400 bootstrap samples of patients.
 
-## S8. Proof of Proposition 5
+## S8. Proof of Proposition 4
 
 Let \(D=A_1-A_0\in\{-L,\dots,L\}\). Its characteristic function is \(\varphi_1(u)\overline{\varphi_0(u)}\). For \(N'\ge2L+1\), \(\Pr(D=k)=N'^{-1}\sum_{j=0}^{N'-1}\varphi_1(u_j)\overline{\varphi_0(u_j)}e^{-iu_jk}\). Then
 
@@ -278,39 +286,41 @@ For independent copies \(A,A'\), \(|\varphi(u)|^2=E(e^{iuA})E(e^{-iuA'})=E\cos\{
 
 ## S10. Numerical checks and simulation details
 
-The script `checks.R` reproduces these comparisons, the large-sample limits of Section S6 and the simulation for the COVID-19 example. The comparisons for equal means, Proposition 5, the eight patients and the maximum outcome are part of `analysis.R`.
+The script `checks.R` reproduces these comparisons, the large-sample limits of Section S6, the simulation for the COVID-19 example and the computing times below. The comparisons for equal means, Proposition 4, the eight patients and the maximum outcome are part of `analysis.R`.
 
 | Check | Comparison | Largest difference |
 |:------------------------|:----------------------------------------------------------|:----------------|
-| Eight patients | Markov and doubly robust path sum versus the true distribution; Kaplan–Meier on accumulated time versus Table 2 of [2] | \(2\times10^{-16}\); equal to the published digits |
+| Eight patients | Markov and doubly robust path sum versus the true distribution; Kaplan–Meier on accumulated time versus Table 2 of Gelber, Gelman, and Goldhirsch (1989) | \(2\times10^{-16}\); equal to the published digits |
 | Exact inversion | Path sum and Fourier inversion versus direct propagation of all (state, accumulated value) pairs in real arithmetic | \(4\times10^{-16}\) |
 | Kaplan–Meier case | One transient state versus `survfit`, curve and Greenwood standard error | \(3\times10^{-16}\) |
 | Aalen–Johansen case | \(u=0\) versus multi-state `survfit` | below \(10^{-15}\) |
 | Sum over histories | Matrix product versus explicit sum over all 6,561 histories of eight time points | \(1\times10^{-15}\) |
 | Theorem 1 | Both sides computed separately, common and state-specific weights | \(2\times10^{-16}\) |
 | Parts by type of transition | Each part versus a slow calculation patient by patient and versus the formula without complex numbers; sum of the parts versus the difference between the two estimates, all thresholds, common and state-specific weights | \(4\times10^{-15}\) |
-| Divided states | Markov path sum with states divided at the first change versus Kaplan–Meier and Aalen–Johansen estimates of Table 6 | \(9\times10^{-15}\) |
+| Divided states | Markov path sum with states divided at the first change versus Kaplan–Meier and Aalen–Johansen estimates of Table 5 | \(9\times10^{-15}\) |
 | Recorded histories | Histories rebuilt from the values at the visits (JM) versus the distributed histories (mstate), 488 patients | identical |
 | Zhao–Tsiatis form | Formula of Section 3.2 with future amplitude 1 versus direct weighting on the day the threshold is passed, one set of weights for all thresholds, common and state-specific | \(1\times10^{-14}\) |
-| Zhao–Tsiatis and one-step estimators and their variants | Programs versus slow calculations of the daily versions of the definitions in [4–6] (Section S6), one threshold at a time, common and state-specific weights | \(2\times10^{-15}\) |
+| Zhao–Tsiatis and one-step estimators and their variants | Programs versus slow calculations of the daily versions of the published definitions (van der Laan and Hubbard 1999; Zhao and Tsiatis 1997, 1999) (Section S6), one threshold at a time, common and state-specific weights | \(2\times10^{-15}\) |
 | Equal means | Markov versus doubly robust path sum with common weights, all 24,000 simulated data sets | \(3\times10^{-13}\) weeks |
 | No censoring | Doubly robust versus empirical distribution, also for the number of transitions into a state (reward \(c_{xy}\)) | \(6\times10^{-16}\) |
-| Zhao–Tsiatis standard error | Program versus the variance estimator (3.4) of [4] on the daily grid (Section S7), common weights, 40 data sets of 300 patients, four thresholds | \(1\times10^{-15}\), relative |
-| Published values | Markov path sum versus the values published for the COVID-19 data [38]: days without and with ventilation, days in all, risk of death | equal to the published digits |
+| Zhao–Tsiatis standard error | Program versus the variance estimator (3.4) of Zhao and Tsiatis (1997) on the daily grid (Section S7), common weights, 40 data sets of 300 patients, four thresholds | \(1\times10^{-15}\), relative |
+| Published values | Markov path sum versus the values published for the COVID-19 data (Hazard et al. 2020): days without and with ventilation, days in all, risk of death | equal to the published digits |
 | Total for a group | Power of the path sum versus repeated convolution, 20 patients | \(1\times10^{-16}\) |
-| Proposition 5 | Phase formula versus direct double sum, three trial comparisons | \(2\times10^{-14}\) |
-| Influence functions | Markov and doubly robust path sum versus numerical derivative with respect to the weight of a patient, common and state-specific weights | \(8\times10^{-10}\) |
+| Proposition 4 | Phase formula versus direct double sum, three trial comparisons | \(2\times10^{-14}\) |
+| Influence functions | Markov and doubly robust path sum versus numerical derivative with respect to the weight of a patient, common and state-specific weights | \(9\times10^{-10}\) |
 | Standard errors | Influence function versus jackknife for one probability (Markov path sum, doubly robust path sum and Zhao–Tsiatis, common and state-specific weights) | below 0.5% |
 | Equal pasts, wrong common weights | Difference of the two estimators, and its standard error, when both must be 0 | \(2\times10^{-16}\) |
 | Proportion with the maximum outcome | Doubly robust versus Kaplan–Meier for first exit before the last day, five trial arms | 0.2 points |
 
-*Simulation design.* Two arms were followed for 260 weeks with states well, ill and dead and utilities 1, 0.5 and 0. In scenarios A–D 80% of patients were well and 20% ill at entry. In the control arm the weekly probabilities were 0.010 (well to ill), 0.020 (ill to well), 0.0008 (well to dead) and 0.008 (ill to dead); in the treated arm they were 0.007, 0.022, 0.0008 and 0.0065. In B and D each patient had an exponential frailty with mean 1 that multiplied all worsening transitions. Censoring was independent of health in A and B (0.3% per week) and depended on the state in C and D (0.2% when well, 0.8% when ill). Scenarios E and F resampled patients of the colon cancer trial with a known five-year outcome, on a weekly grid; all of them were disease-free at entry. Follow-up was limited by staggered entry in E (uniform between 26 and 416 weeks) and by dropout in F (0.1% per week while disease-free, 1% after recurrence). Probabilities above a threshold, the error of the curve and the Markov check refer to the control arm. The one-step estimator is the first of three versions in the simulation study of [6], with the current state as the only predictor in the working model. The original Zhao–Tsiatis estimator has common weights. Its version with state-specific weights is our extension; van der Laan and Hubbard proposed for this problem that the weights may depend on the observed course [6].
+*Computing time.* Times are for one core of an Intel Xeon Silver 4316 processor (2.3 GHz), median of three runs, all thresholds. For the observation arm of the colon cancer trial (315 patients with 484 stays, 1,826 days, lattice of 3,750 points) the two path sums took 0.4 seconds, and 1.1 seconds with the influence functions of all patients at all values. For the placebo arm of the cirrhosis trial (237 patients with 499 stays, lattice of 1,875 points) the times were 0.2 and 0.5 seconds. The Zhao–Tsiatis estimator with weights estimated for each threshold and the one-step estimator, with the standard error for one threshold, took less than 0.05 seconds in both arms.
+
+*Simulation design.* Two arms were followed for 260 weeks with states well, ill and dead and utilities 1, 0.5 and 0. In scenarios A–D 80% of patients were well and 20% ill at entry. In the control arm the weekly probabilities were 0.010 (well to ill), 0.020 (ill to well), 0.0008 (well to dead) and 0.008 (ill to dead); in the treated arm they were 0.007, 0.022, 0.0008 and 0.0065. In B and D each patient had an exponential frailty with mean 1 that multiplied all worsening transitions. Censoring was independent of health in A and B (0.3% per week) and depended on the state in C and D (0.2% when well, 0.8% when ill). Scenarios E and F resampled patients of the colon cancer trial with a known five-year outcome, on a weekly grid; all of them were disease-free at entry. Follow-up was limited by staggered entry in E (uniform between 26 and 416 weeks) and by dropout in F (0.1% per week while disease-free, 1% after recurrence). Probabilities above a threshold, the error of the curve and the Markov check refer to the control arm. The one-step estimator is the first of three versions in the simulation study of van der Laan and Hubbard (1999), with the current state as the only predictor in the working model. The original Zhao–Tsiatis estimator has common weights. Its version with state-specific weights is our extension; van der Laan and Hubbard (1999) proposed for this problem that the weights may depend on the observed course.
 
 *True values.* The true distribution comes from the path sum in A and C, from the path sum averaged over the frailty in B and D, and from the complete outcomes of the resampled patients in E and F. In B and D the frailty \(z\) has an exponential distribution with mean 1. A weekly probability above 1, which the program would cut off at 1, needs \(z>92\) and has a probability below \(10^{-39}\). The true distribution is the path sum given \(z\), integrated over \(z\) from 0 to 30 with Simpson's rule (601 points); larger values of \(z\) have a probability of \(10^{-13}\). In E the last week of follow-up is a uniform number between 26 and 416, rounded up. In E and F two transitions within one week were merged into one, and a dropout probability applied to every week under observation in F. The replicate-level results and the average error of every estimator at each of the 520 thresholds are stored with the code.
 
 *Further results.* When the process was Markov, the root mean squared error of the Markov path sum for \(\Pr(A>4\text{ years})\) with 500 patients per arm was 2.4 points, compared with 2.8–3.1 for the Zhao–Tsiatis and one-step estimators with state-specific weights. The estimated bias of the mean of the Markov path sum was small when censoring was independent of health, with or without memory: at most 0.2 weeks in A, B and E with 500 patients per arm and 0.4 weeks with 200 (Monte Carlo standard error at most 0.10 and 0.16). With memory and dropout that depended on health it was 1.0 weeks in D and 1.5 weeks in F (500 patients per arm). Sorting the doubly robust estimates changed the estimated bias by less than 0.35 points at any threshold of the curve; its largest value after sorting was 0.4 points. Sorting did not increase the error of the whole curve in any data set.
 
-*Variants of the existing estimators.* Table S4 compares the doubly robust estimator with the two existing weighted estimators and with variants of each, all with state-specific weights. In the first variant of the Zhao–Tsiatis estimator one set of weights serves all thresholds; this is the formula of the doubly robust estimator without the prediction of the future. The root mean squared error of the doubly robust estimator was lower by up to about 13%. In the second variant the follow-up used for a threshold also ends when the threshold is out of reach, that is, when the outcome so far plus the remaining time at the largest reward among the states that can still be reached does not exceed it. It follows a modification attributed to Wang (PhD dissertation, Southern Illinois University at Carbondale, 2001) in the master's thesis of H. Khalil (Arab American University, 2018). This variant came close. The root mean squared error of the doubly robust estimator was at most 4% lower, and in one of 36 comparisons it was 0.1% higher; its error of the whole curve was 0.3–1.5% lower. The improved Zhao–Tsiatis estimator is equation (4) of [5]. It adds a term based on an auxiliary variable, for which we used the outcome accumulated so far. In the notation of Section S6, with weights \(\hat G_i\) estimated for the threshold \(a\), let \(Z_i=\mathbf 1\{T_i(a)\text{ observed}\}/\hat G_i(T_i(a))\) and \(e_i(v)=A_i(0,v)/\hat G_i(v+1)\). Let \(Y^C_i(v)=1\) if patient \(i\) is at risk of censoring at the end of day \(v\) and has not passed \(a\), and let \(\bar e_i(v)\) be the mean of \(e_j(v)\) over the patients \(j\) at risk in the same group (all patients for common weights, the patients in the same state for state-specific weights). The estimator is
+*Variants of the existing estimators.* Table S4 compares the doubly robust estimator with the two existing weighted estimators and with variants of each, all with state-specific weights. In the first variant of the Zhao–Tsiatis estimator one set of weights serves all thresholds; this is the formula of the doubly robust estimator without the prediction of the future. The root mean squared error of the doubly robust estimator was lower by up to about 13%. In the second variant the follow-up used for a threshold also ends when the threshold is out of reach, that is, when the outcome so far plus the remaining time at the largest reward among the states that can still be reached does not exceed it. It follows a modification that Khalil (2018) attributes to Wang (2001). This variant came close. The root mean squared error of the doubly robust estimator was at most 4% lower, and in one of 36 comparisons it was 0.1% higher; its error of the whole curve was 0.3–1.5% lower. The improved Zhao–Tsiatis estimator is equation (4) of Zhao and Tsiatis (1999). It adds a term based on an auxiliary variable, for which we used the outcome accumulated so far. In the notation of Section S6, with weights \(\hat G_i\) estimated for the threshold \(a\), let \(Z_i=\mathbf 1\{T_i(a)\text{ observed}\}/\hat G_i(T_i(a))\) and \(e_i(v)=A_i(0,v)/\hat G_i(v+1)\). Let \(Y^C_i(v)=1\) if patient \(i\) is at risk of censoring at the end of day \(v\) and has not passed \(a\), and let \(\bar e_i(v)\) be the mean of \(e_j(v)\) over the patients \(j\) at risk in the same group (all patients for common weights, the patients in the same state for state-specific weights). The estimator is
 
 \[
 \frac1n\sum_iZ_i+\frac{\hat C}n\sum_i\sum_v\{e_i(v)-\bar e_i(v)\}\,dM^C_i(v),\qquad
@@ -321,13 +331,11 @@ All risk sets, weights and residuals are those of the threshold \(a\). A group i
 
 In the first variant of the one-step estimator the prediction uses only patients who have not passed the threshold. In the second, all patients at risk of censoring in a state are first divided into thirds each week by the outcome accumulated so far, and the prediction uses the patients of the same third who are followed further and have not passed the threshold; it is 0 if there are none. The finer division did worse when few patients remained in a group: in scenario F with 200 patients per arm the error of the doubly robust estimator at four years was lower by 26%, compared with 11% for the first variant. Many of the small differences are within Monte Carlo error: of the 336 differences behind the ranges in Table S4, 92 were smaller than 1.96 Monte Carlo standard errors, 47 of them at one year and none for the whole curve.
 
-*COVID-19 example.* The data file gives the state at the start of treatment (day 0) and the days on which the state changed. A period from day \(s\) to day \(t\) covers the days \(s+1,\dots,t\), so day 1 is spent in the state at the start. Discharge and death are end points after which no ventilator days are added. Forty-seven records end before day 28, 30 of them with discharge or death. The other 17 patients are censored at the end of their last day. The outcome of a patient who is still under observation on day 28 is complete. To check the intervals in a sample of 53 patients, we drew 2,000 samples from a model with the daily transition and censoring rates observed in these data and five states: never ventilated, ventilated, weaned, discharged and dead. The analysis did not distinguish the weaned patients from those never ventilated, so the past was informative as in the data. With 53 patients the intervals of the doubly robust estimator contained the true value in 94.4% of samples for the mean, 95.4% for the proportion never ventilated, 95.0% and 94.7% for more than 7 and 14 days, 92.6% for more than 21 days and 90.3% for all 28 days. With 200 patients the coverage was 94.2–95.2%. The estimated bias of the doubly robust estimator was at most 0.24 points for the proportions and about 0.03 days for the mean. The Markov path sum underestimated the proportion never ventilated by 2.8 points with 53 and 2.9 points with 200 patients, in the same direction as in the data, with a coverage of 91.3% and 85.6%. In 600 of the samples of 53 patients we also calculated the bootstrap interval for the 95th percentile of the total for 20 patients, with 400 bootstrap samples each. The true value was 266 days. The interval contained it in 94.5% of the samples for the doubly robust estimator and in 94.3% for the Markov path sum. The estimates were on average 1.2 and 2.4 days too low.
+*Weight of time after recurrence.* The weight 0.5 in the colon cancer trial is an assumption. Published utilities for relapsed or metastatic colorectal cancer range from 0.24 to 0.67 (Attard et al. 2010; Lee et al. 2017). Table S8 shows the comparison of the two arms for weights from 0 to 1.
 
-## S11. Additional figures and tables
+*COVID-19 example.* Thirty-four of the 53 patients were ventilated at the start and 35 at some time. The data file gives the state at the start of treatment (day 0) and the days on which the state changed. A period from day \(s\) to day \(t\) covers the days \(s+1,\dots,t\), so day 1 is spent in the state at the start. Discharge and death are end points after which no ventilator days are added. Forty-seven records end before day 28, 30 of them with discharge or death. The other 17 patients are censored at the end of their last day. The outcome of a patient who is still under observation on day 28 is complete. To check the intervals in a sample of 53 patients, we drew 2,000 samples from a model with the daily transition and censoring rates observed in these data and five states: never ventilated, ventilated, weaned, discharged and dead. The analysis did not distinguish the weaned patients from those never ventilated, so the past was informative as in the data. With 53 patients the intervals of the doubly robust estimator contained the true value in 94.4% of samples for the mean, 95.4% for the proportion never ventilated, 95.0% and 94.7% for more than 7 and 14 days, 92.6% for more than 21 days and 90.3% for all 28 days. With 200 patients the coverage was 94.2–95.2%. The estimated bias of the doubly robust estimator was at most 0.24 points for the proportions and about 0.03 days for the mean. The Markov path sum underestimated the proportion never ventilated by 2.8 points with 53 and 2.9 points with 200 patients, in the same direction as in the data, with a coverage of 91.3% and 85.6%. In 600 of the samples of 53 patients we also calculated the bootstrap interval for the 95th percentile of the total for 20 patients, with 400 bootstrap samples each. The true value was 266 days. The interval contained it in 94.5% of the samples for the doubly robust estimator and in 94.3% for the Markov path sum. The estimates were on average 1.2 and 2.4 days too low.
 
-![](results/FigureS1.png)
-
-**Figure S1. Simulation results, 500 patients per arm.** Left: bias of the estimated probability of more than four quality-adjusted years. Right: mean area between the estimated and the true distribution function. Open circles: common censoring weights; filled circles: state-specific weights; diamonds: methods without weights.
+## S11. Additional tables
 
 **Table S1. Performance of eight estimators, 500 patients per arm**
 
@@ -386,7 +394,7 @@ In the first variant of the one-step estimator the prediction uses only patients
 
 <!-- /TABLES1 -->
 
-*Bias and root mean squared error (RMSE) in percentage points; coverage of 95% confidence intervals in percent. Curve error: mean area between the estimated and true distribution functions, in weeks. WP: win probability. 2,000 replicates per scenario. Kaplan–Meier: applied to accumulated time. Zhao–Tsiatis: censoring distribution estimated separately for each threshold. One-step: estimator of van der Laan and Hubbard [6] with the current state as predictor. Weights: one censoring distribution for all patients (common) or one censoring hazard per health state (by state). Wald intervals with influence-function standard errors.*
+*Bias and root mean squared error (RMSE) in percentage points; coverage of 95% confidence intervals in percent. Curve error: mean area between the estimated and true distribution functions, in weeks. WP: win probability. 2,000 replicates per scenario. Kaplan–Meier: applied to accumulated time. Zhao–Tsiatis: censoring distribution estimated separately for each threshold. One-step: estimator of van der Laan and Hubbard (1999) with the current state as predictor. Weights: one censoring distribution for all patients (common) or one censoring hazard per health state (by state). Wald intervals with influence-function standard errors.*
 
 **Table S2. Performance of eight estimators, 200 patients per arm**
 
@@ -524,9 +532,26 @@ In the first variant of the one-step estimator the prediction uses only patients
 
 *Difference in error in percent when the doubly robust estimator is used instead of the estimator in the row, range over the six scenarios; negative values favor the doubly robust estimator. Columns 1 y, 2.5 y and 4 y: root mean squared error of the estimated probability above the threshold; curve: mean area between the estimated and the true distribution function; n is the number of patients per arm. All estimators use state-specific weights. Largest bias: over the scenarios, both sample sizes and 520 thresholds, in percentage points (scenario, patients per arm). Monte Carlo standard error of a difference, from the paired replicates: at most 1.5 percentage points for the three probabilities and 0.8 for the curve. The versions are defined in Section S10.*
 
-**Table S5. Baseline characteristics, colon cancer trial**
+**Table S5. Days on a ventilator within 28 days, 53 patients with severe COVID-19**
 
 <!-- TABLES5 -->
+
+| Quantity | Kaplan–Meier on ventilator days | Markov path sum | Doubly robust path sum |
+|:------------------------------|:----------------------|:----------------------|:----------------------|
+| Mean, days | 11.8 (8.8–14.8) | 9.9 (7.3–12.4) | 9.9 (7.3–12.5) |
+| Never ventilated, % | 34.0 (21.2–46.7) | 30.0 (17.1–42.9) | 34.1 (21.4–46.9) |
+| More than 7 days, % | 56.2 (42.8–69.7) | 53.8 (40.5–67.1) | 52.6 (39.1–66.1) |
+| More than 14 days, % | 44.2 (30.0–58.4) | 33.3 (20.3–46.2) | 32.7 (19.7–45.8) |
+| All 28 days, % | 19.0 (3.9–34.1) | 7.6 (0.0–16.9) | 11.0 (1.1–20.9) |
+| Total for 20 patients, 95th percentile, days |  | 264 (207–320) | 268 (209–323) |
+
+<!-- /TABLES5 -->
+
+*Estimate (95% confidence interval). Markov and doubly robust path sum: Wald intervals with influence-function standard errors; state-specific censoring weights for the doubly robust path sum. Kaplan–Meier: applied to accumulated ventilator days, Greenwood standard errors; this method can be biased and is shown for comparison. Total for 20 patients: from the 20th power of the path sum (doubly robust: sorted distribution), percentile interval from 10,000 bootstrap samples of patients. In 4.8% of these samples a state that was still occupied according to the estimate had nobody under observation before day 28, and its later transitions were set to 0; without these samples the interval for the doubly robust estimate is 210–324 (Section S7).*
+
+**Table S6. Baseline characteristics, colon cancer trial**
+
+<!-- TABLES6 -->
 
 | Characteristic | Observation | Levamisole | Levamisole + 5-FU |
 |:--------------------------------------------|:--------------------|:--------------------|:----------------------|
@@ -550,15 +575,15 @@ In the first variant of the one-step estimator the prediction uses only patients
 | Long time from surgery to registration, n (%) | 91 (28.9) | 80 (25.8) | 76 (25.0) |
 | Outcome known through 5 years, n (%) | 309 (98.1) | 308 (99.4) | 298 (98.0) |
 
-<!-- /TABLES5 -->
+<!-- /TABLES6 -->
 
 *Values are mean ± SD, median [IQR] for the number of positive nodes, or n (%). Percentages exclude missing values. The number of nodes and the indicator of more than 4 nodes are shown as distributed; they disagree in 12 patients.*
 
 *Course of the trial.* Within the five years 171, 165 and 115 patients of the three arms had a recurrence and 149, 144 and 111 died. In five patients (two under observation, three under the combination) recurrence and death were recorded on the same day, and we treated them as deaths without a period after recurrence. All 14 censored patients were disease-free at that time. On any day all disease-free patients have the same past. The doubly robust, one-step and Zhao–Tsiatis estimates with state-specific weights therefore coincide in this trial.
 
-**Table S6. Quality-adjusted years within five years, colon cancer trial**
+**Table S7. Quality-adjusted years within five years, colon cancer trial**
 
-<!-- TABLES6 -->
+<!-- TABLES7 -->
 
 | Comparison | Quantity | Estimator | Observation | Levamisole | Levamisole + 5-FU |
 |:--------------|:------------------------|:----------------|:----------------------|:----------------------|:------------------------|
@@ -591,13 +616,13 @@ In the first variant of the one-step estimator the prediction uses only patients
 |  | Phase shift, years | Doubly robust path sum | Reference | −0.03 (−0.45 to 0.38) | 0.68 (0.33–1.03) |
 |  |  | Markov path sum | Reference | −0.02 (−0.44 to 0.39) | 0.69 (0.34–1.04) |
 
-<!-- /TABLES6 -->
+<!-- /TABLES7 -->
 
-*Estimate (95% confidence interval). Doubly robust estimates use state-specific censoring weights. Wald intervals with influence-function standard errors; median from the sorted distribution function and its sorted pointwise limits (maximum: more than half of the patients reach all five years). Coherence and phase at the half-turn frequency; phase converted to years. Ties count as one half in the win probability. Markov check: <!-- MK6 -->Observation, largest gap 2.3 points, P = 0.090; Levamisole, largest gap 2.3 points, P = 0.092; Levamisole + 5-FU, largest gap 2.1 points, P = 0.030<!-- /MK6 -->.*
+*Estimate (95% confidence interval). Doubly robust estimates use state-specific censoring weights. Wald intervals with influence-function standard errors; median from the sorted distribution function and its sorted pointwise limits (maximum: more than half of the patients reach all five years). Coherence and phase at the half-turn frequency; phase converted to years. Ties count as one half in the win probability. Markov check: <!-- MK7 -->Observation, largest gap 2.3 points, P = 0.090; Levamisole, largest gap 2.3 points, P = 0.092; Levamisole + 5-FU, largest gap 2.1 points, P = 0.030<!-- /MK7 -->.*
 
-**Table S7. Levamisole + 5-FU versus observation under different weights for time after recurrence**
+**Table S8. Levamisole + 5-FU versus observation under different weights for time after recurrence**
 
-<!-- TABLES7 -->
+<!-- TABLES8 -->
 
 | Weight of a year after recurrence | Difference in mean, years | Win probability, % | Gain of ≥1 year, % | Loss of ≥1 year, % | Phase shift, years |
 |:--------------------------|:--------------------|:--------------------|:--------------------|:--------------------|:--------------------|
@@ -607,13 +632,13 @@ In the first variant of the one-step estimator the prediction uses only patients
 | 0.75 | 0.38 (0.13–0.64) | 57.7 (53.5–61.9) | 33.8 (29.3–38.4) | 22.1 (18.3–26.0) | 0.53 (0.23–0.84) |
 | 1 (survival time) | 0.30 (0.05–0.56) | 55.3 (51.2–59.4) | 32.6 (28.0–37.1) | 21.9 (18.0–25.8) | 0.41 (0.14–0.69) |
 
-<!-- /TABLES7 -->
+<!-- /TABLES8 -->
 
 *Doubly robust estimates with state-specific weights (95% confidence interval).*
 
-**Table S8. Years alive and recorded as normal within five years, cirrhosis trial**
+**Table S9. Years alive and recorded as normal within five years, cirrhosis trial**
 
-<!-- TABLES8 -->
+<!-- TABLES9 -->
 
 | Comparison | Quantity | Estimator | Placebo | Prednisone |
 |:--------------|:------------------------|:----------------|:------------------------|:------------------------|
@@ -646,15 +671,15 @@ In the first variant of the one-step estimator the prediction uses only patients
 |  | Phase shift, years | Doubly robust path sum | Reference | 0.65 (0.05–1.26) |
 |  |  | Markov path sum | Reference | 0.54 (−0.04 to 1.12) |
 
-<!-- /TABLES8 -->
+<!-- /TABLES9 -->
 
-*Recorded as normal: the last prothrombin value measured at a visit was normal. Methods as in Table S6. Markov check: <!-- MK8 -->Placebo, largest gap 7.4 points, P < 0.001; Prednisone, largest gap 3.8 points, P = 0.292<!-- /MK8 -->.*
+*Recorded as normal: the last prothrombin value measured at a visit was normal. Methods as in Table S7. Markov check: <!-- MK9 -->Placebo, largest gap 7.4 points, P < 0.001; Prednisone, largest gap 3.8 points, P = 0.292<!-- /MK9 -->.*
 
-*Other estimates for the cirrhosis trial.* Within five years there were 231 recorded changes from normal to low and 278 from low to normal; a change recorded on the day of death (six patients) was not counted. At entry 55% had a low value. Follow-up ended early for 38 of 237 patients on placebo and 59 of 251 on prednisone. For the proportion with a normal value at every visit for five years the calculation without the Markov assumption gave 14.8% for placebo and 15.9% for prednisone (Table 6). The Zhao–Tsiatis and one-step estimators with state-specific weights do not use the Markov assumption either. They gave 15.6% and 15.7% for placebo and 15.2% for prednisone, with standard errors 5–6% larger than those of the doubly robust estimator.
+*Other estimates for the cirrhosis trial.* Within five years there were 231 recorded changes from normal to low and 278 from low to normal; a change recorded on the day of death (six patients) was not counted. At entry 55% had a low value. Follow-up ended early for 38 of 237 patients on placebo and 59 of 251 on prednisone. For the proportion with a normal value at every visit for five years the calculation without the Markov assumption gave 14.8% for placebo and 15.9% for prednisone (Table 5). The Zhao–Tsiatis and one-step estimators with state-specific weights do not use the Markov assumption either. They gave 15.6% and 15.7% for placebo and 15.2% for prednisone, with standard errors 5–6% larger than those of the doubly robust estimator.
 
-**Table S9. Departures of the doubly robust estimate from a proper distribution**
+**Table S10. Departures of the doubly robust estimate from a proper distribution**
 
-<!-- TABLES9 -->
+<!-- TABLES10 -->
 
 | Data set or arm | Lattice values | Values with negative mass, n (%) | Sum of negative mass, % | Largest rise above the running minimum, points | Largest change by rearrangement, points |
 |:--------------------|:--------------|:--------------------|:------------------|:----------------------|:----------------------|
@@ -665,13 +690,13 @@ In the first variant of the one-step estimator the prediction uses only patients
 | Placebo | 1,827 | 1,085 (59) | 3.54 | 0.16 | 0.16 |
 | Prednisone | 1,827 | 1,066 (58) | 4.24 | 0.18 | 0.18 |
 
-<!-- /TABLES9 -->
+<!-- /TABLES10 -->
 
 *Doubly robust estimates with state-specific weights; the total mass is 1 in every arm. Lattice values: values of accumulated time between 0 and the horizon on the grid of the analysis (days in the COVID-19 data and the cirrhosis trial, half days in the colon cancer trial). Rise and change refer to the estimated proportion of patients above a threshold.*
 
-**Table S10. Results for the cirrhosis trial when the changes between two visits are placed differently**
+**Table S11. Results for the cirrhosis trial when the changes between two visits are placed differently**
 
-<!-- TABLES10 -->
+<!-- TABLES11 -->
 
 | Arm | Change between two visits placed | Mean, years | All 5 years, %: Markov | All 5 years, %: doubly robust | All 5 years, %: Kaplan–Meier | Largest absolute difference, points (P) | Hazard ratio |
 |:------------|:--------------------------|:----------------|:----------------|:----------------|:----------------|:---------------|:----------------|
@@ -694,13 +719,13 @@ In the first variant of the one-step estimator the prediction uses only patients
 |  | Wherever the normal time becomes shortest | 0.42 (0.06–0.78) | 4.5 (0.4–8.6) | 2.1 (−4.8 to 9.0) | 2.5 (−4.3 to 9.3) |  |  |
 |  | Not placed (Markov model for states seen only at visits) | 0.37 (0.03–0.69) | 2.7 (−0.1 to 5.4) |  |  |  |  |
 
-<!-- /TABLES10 -->
+<!-- /TABLES11 -->
 
 *Estimate (95% confidence interval); prednisone versus placebo: difference in years or percentage points. First five rows of each block: the values describe the histories constructed with the given placement. Mean: years alive and normal within five years, doubly robust path sum with state-specific weights. All 5 years: alive and normal without interruption for five years, by the Markov path sum, the doubly robust path sum and the Kaplan–Meier estimate of the time to the first low value or death. Largest absolute difference: between the two path sums with common weights, over all thresholds, with the P value of the Markov check. Hazard ratio, an average over follow-up: change from normal to low after a return from a low value versus normal since entry. Last row of each block: Markov model for states seen only at visits; it estimates the time and the proportion with a normal index at all times, also between the visits. Definitions are in Section S7.*
 
-**Table S11. Low value at the next visit after a normal value, by the values at earlier visits, cirrhosis trial**
+**Table S12. Low value at the next visit after a normal value, by the values at earlier visits, cirrhosis trial**
 
-<!-- TABLES11 -->
+<!-- TABLES12 -->
 
 | Arm | Values at earlier visits | Pairs of visits (patients) | Low value at the next visit, n (%) | Index at the first visit, median | Months to the next visit, median | Odds ratio, adjusted for time | Odds ratio, also adjusted for the index |
 |:------------|:----------------------|:--------------|:----------------|:-------------|:-------------|:-----------------|:-----------------|
@@ -709,6 +734,46 @@ In the first variant of the one-step estimator the prediction uses only patients
 | Prednisone | All normal | 374 (98) | 45 (12.0) | 99 | 5.2 | Reference | Reference |
 |  | One low value or more | 314 (103) | 66 (21.0) | 90 | 7.5 | 1.97 (1.22–3.17) | 1.56 (0.97–2.50) |
 
-<!-- /TABLES11 -->
+<!-- /TABLES12 -->
 
 *Pairs of consecutive visits within five years, the first with a normal value. Odds ratios (95% confidence interval) from logistic regression with generalized estimating equations, independence working correlation and robust standard errors clustered by patient, adjusted for time since randomization and for the time between the two visits; last column also for the index at the first visit (Section S7).*
+
+## References
+
+Andersen, P. K., L. S. Hansen, and N. Keiding. 1991. Assessing the influence of reversible disease indicators on survival. *Statistics in Medicine* 10 (7):1061–67. doi:10.1002/sim.4780100706.
+
+Attard, C. L., J. A. Maroun, K. Alloul, D. T. Grima, and L. M. Bernard. 2010. Cost-effectiveness of oxaliplatin in the adjuvant treatment of colon cancer in Canada. *Current Oncology* 17 (1):17–24. doi:10.3747/co.v17i1.436.
+
+Beckermann, B. 2000. The condition number of real Vandermonde, Krylov and positive definite Hankel matrices. *Numerische Mathematik* 85 (4):553–77. doi:10.1007/PL00005392.
+
+Christensen, E., P. Schlichting, L. Fauerholdt, E. Juhl, H. Poulsen, and N. Tygstrup. 1985. Changes of laboratory variables with time in cirrhosis: Prognostic and therapeutic significance. *Hepatology* 5 (5):843–53. doi:10.1002/hep.1840050523.
+
+Gelber, R. D., R. S. Gelman, and A. Goldhirsch. 1989. A quality-of-life-oriented endpoint for comparing therapies. *Biometrics* 45 (3):781–95. doi:10.2307/2531683.
+
+Hazard, D., K. Kaier, M. von Cube, M. Grodd, L. Bugiera, J. Lambert, and M. Wolkewitz. 2020. Joint analysis of duration of ventilation, length of intensive care, and mortality of COVID-19 patients: A multistate approach. *BMC Medical Research Methodology* 20 (1):206. doi:10.1186/s12874-020-01082-z.
+
+Jackson, C. H. 2011. Multi-state models for panel data: The msm package for R. *Journal of Statistical Software* 38 (8):1–29. doi:10.18637/jss.v038.i08.
+
+Khalil, H. 2018. Weighted estimators for the survival and cumulative hazard functions of quality adjusted lifetime. Master’s thesis, Arab American University.
+
+Lee, J. Y., M. Ock, M.-W. Jo, W.-S. Son, H.-J. Lee, S.-H. Kim, H. J. Kim, and J. L. Lee. 2017. Estimating utility weights and quality-adjusted life year loss for colorectal cancer-related health states in Korea. *Scientific Reports* 7 (1):5571. doi:10.1038/s41598-017-06004-6.
+
+Lin, D. Y., L. J. Wei, and Z. Ying. 1993. Checking the Cox model with cumulative sums of martingale-based residuals. *Biometrika* 80 (3):557–72. doi:10.1093/biomet/80.3.557.
+
+Mao, L. 2026a. Aalen–Johansen as an augmented IPCW estimator. arXiv preprint arXiv:2611.32026.
+
+Mao, L. 2026b. Conformal prediction for censored life history data. arXiv preprint arXiv:2611.15724.
+
+Rizopoulos, D. 2010. JM: An R package for the joint modelling of longitudinal and time-to-event data. *Journal of Statistical Software* 35 (9):1–33. doi:10.18637/jss.v035.i09.
+
+Robins, J. M., and A. Rotnitzky. 1992. Recovery of information and adjustment for dependent censoring using surrogate markers. In *AIDS epidemiology: Methodological issues*, ed. N. P. Jewell, K. Dietz, and V. T. Farewell, 297–331. Boston, MA: Birkhäuser. doi:10.1007/978-1-4757-1229-2_14.
+
+Rytgaard, H. C., T. A. Gerds, and M. J. van der Laan. 2022. Continuous-time targeted minimum loss-based estimation of intervention-specific mean outcomes. *The Annals of Statistics* 50 (5):2469–91. doi:10.1214/21-AOS2114.
+
+van der Laan, M. J., and A. Hubbard. 1999. Locally efficient estimation of the quality-adjusted lifetime distribution with right-censored data and covariates. *Biometrics* 55 (2):530–36. doi:10.1111/j.0006-341X.1999.00530.x.
+
+Wang, J. 2001. Estimation of quality adjusted survival functions and mean lifetime medical cost. PhD diss., Southern Illinois University at Carbondale.
+
+Zhao, H., and A. A. Tsiatis. 1997. A consistent estimator for the distribution of quality adjusted survival time. *Biometrika* 84 (2):339–48. doi:10.1093/biomet/84.2.339.
+
+Zhao, H., and A. A. Tsiatis. 1999. Efficient estimation of the distribution of quality-adjusted survival time. *Biometrics* 55 (4):1101–7. doi:10.1111/j.0006-341X.1999.01101.x.

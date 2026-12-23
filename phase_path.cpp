@@ -127,7 +127,7 @@ NumericMatrix real_recursion(NumericVector dL, IntegerVector r, NumericVector pi
 // lamC, riskC, poolC: output of censor_hazard.  The doubly robust estimator is computed as B_x(0) plus the weighted daily increments of
 // exp(iu A(0,d)) B(d).  Its influence function has three parts: the subject's own summand, the estimation of the transition
 // probabilities and the estimation of the censoring hazards (Supplement S7).
-// parts = true: also the doubly robust minus the plug-in estimate by type of transition, part[frequency, x, y] (the sum over x of Theorem 1).
+// parts = true: also the doubly robust minus the plug-in estimate by type of transition, part[frequency, x, y] (the terms of Theorem 1 for one x and one y).
 // [[Rcpp::export]]
 List phase_estimate(IntegerVector id, IntegerVector state, IntegerVector entry, IntegerVector exit, IntegerVector to, NumericVector a0,
                     int n, NumericVector Y, NumericVector dL, NumericVector pi0, NumericVector r, NumericMatrix c, LogicalVector absorbing,

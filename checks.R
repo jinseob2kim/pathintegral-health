@@ -142,7 +142,7 @@ jk <- mclapply(0:299, function(i) {
 se <- c(lin(f$p, f$IF, h)["se"], lin(f$p_dr, f$IF_dr, h)["se"], lin(fs$p_dr, fs$IF_dr, h)["se"], zt_fit(f, h)$se, zt_fit(fs, h)$se)
 show("  influence function / jackknife SE (Markov path sum, doubly robust common and state-specific, Zhao-Tsiatis common and state-specific):", round(se / sqrt(299 / 300 * rowSums((jk - rowMeans(jk))^2)), 4))
 
-# 8. Proposition 4 with complete follow-up
+# 8. Error bound (Proposition S1) with complete follow-up
 Hc <- matrix(c(0, .020, 0, .010, 0, 0, .0008, .0080, 0), 3)
 N <- nextn(2 * 260 + 1)
 phi <- rowSums(path_sum(c(rep(0, 9), rep(as.vector(Hc), 260)), r, matrix(0, 3, 3), c(.8, .2, 0), 2 * pi * (0:(N - 1)) / N, 260L))
@@ -389,7 +389,7 @@ z <- mclapply(1:600, function(b) {
 }, mc.cores = cores) %>% simplify2array()
 show("  total for 20 patients, 95th percentile", true95, "days: bias of the Markov and the doubly robust path sum", paste(round(rowMeans(z)[1:2], 1), collapse = ", "), " coverage of the bootstrap interval (%)", paste(round(100 * rowMeans(z)[3:4], 1), collapse = ", "))
 
-# 13. Cirrhosis trial: recorded histories, treatment labels, states divided by the past, visit model (Supplement S7 and Tables 6, S10)
+# 13. Cirrhosis trial: recorded histories, treatment labels, states divided by the past, visit model (Supplement S7, Table 5, Table S11)
 a <- out.visit[version == "recorded", .(id, Arm, state, entry, exit, to)]
 show("13 histories rebuilt from the values at the visits (JM) and distributed histories (mstate):", if (isTRUE(all.equal(a, out.long[Trial == "Cirrhosis", .(id = as.integer(id), Arm, state, entry, exit, to)], check.attributes = FALSE))) "identical," else "DIFFERENT,", nrow(a), "periods,", uniqueN(a$id), "patients,", nrow(visit), "visits")
 show("  median months to the next visit after visits on days 0-45, 46-137, 138-274, 275-1826:", visit[!is.na(gap) & day <= m, .(v = median(gap) / 30.4375), keyby = cut(day, c(-1, 45, 137, 274, m))][, paste(round(v, 1), collapse = ", ")])
@@ -403,3 +403,16 @@ z <- out.visit[, .(full = sum((exit - entry)[state == 1]) == m), by = .(version,
 show("  patients normal for all five years in some placements only:", z[, .N, by = Arm][, paste(Arm, N, collapse = ", ")], " first normal value on the day of death:", visit[low == 0, .SD[1], by = id][died & day == end, .N], " deaths within five years:", panel[state == 3, .N], " on the day of a visit:", panel[, sum(state == 3 & rowid(id, day) == 2)])
 show("  states divided by the past versus Kaplan-Meier and Aalen-Johansen estimates:", max(abs(est$divided[order(Arm, qty), value] - est$free[item == "free"][order(Arm, qty), value])))
 show("  Markov model for states seen only at visits, normal at every planned visit before five years and alive at five years:", est$seen[qty == "planned" & Arm != "Prednisone versus placebo", paste0(Arm, sprintf(" %.1f%% (%.1f to %.1f)", 100 * value, 100 * lo, 100 * hi), collapse = ", ")])
+
+# 14. Computing time on one core, median of three runs, all thresholds (Supplement S10): existing estimators with the standard error for one threshold
+secs <- function(e) {
+  e <- substitute(e)
+  p <- parent.frame()
+  median(sapply(1:3, function(i) system.time(eval(e, p))[["elapsed"]]))
+}
+for (j in list(list("Colon cancer", "Observation", c(2L, 1L, 0L), 0.5), list("Cirrhosis", "Placebo", c(1L, 0L, 0L), 1))) {
+  s <- out.long[Trial == j[[1]] & Arm == j[[2]], .(id = rleid(id) - 1L, state, entry, exit, to)]
+  f <- phase_fit(s, m, j[[3]], dead, unit = j[[4]], by_state = TRUE)
+  h <- cbind(as.numeric(f$a >= m))
+  show("14", j[[1]], j[[2]], "-", f$n, "patients,", nrow(f$soj), "stays,", m, "days, lattice of", f$N, "points. Seconds: both path sums", secs(phase_fit(s, m, j[[3]], dead, unit = j[[4]], by_state = TRUE, infl = FALSE)), " with influence functions", secs(phase_fit(s, m, j[[3]], dead, unit = j[[4]], by_state = TRUE)), " Zhao-Tsiatis", secs(zt_fit(f, h)), " with one set of weights", secs(zt_fit(f, h, refit = FALSE)), " one-step", secs(os_fit(f, h)))
+}

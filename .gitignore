@@ -8,3 +8,6 @@ ref/
 .Rproj.user/
 *.o
 *.so
+
+# files for the journal (figures in TIFF format, cover letter) stay local
+submission/

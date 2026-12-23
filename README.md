@@ -8,14 +8,15 @@ Each patient history gets the complex weight exp(iuA), where A is an accumulated
 
 | File | Content |
 |:---|:---|
-| `manuscript_v3.md`, `manuscript_v3.docx` | Manuscript |
-| `supplement_v3.md`, `supplement_v3.docx` | Proofs, numerical checks, additional figures and tables |
+| `manuscript_v3.md`, `manuscript_v3.docx` | Manuscript. The Word file has the layout of a journal submission: double-spaced, tables and figures after the references |
+| `supplement_v3.md`, `supplement_v3.docx` | Proofs, numerical checks, additional tables |
 | `data/` | COVID-19 data of Hazard et al. (2020), CC BY 4.0, with source |
 | `global.R` | Data preparation. The two trials come from the R packages survival (`colon`) and mstate (`prothr`), the values at the visits of the cirrhosis trial from JM (`prothro`) |
 | `phase_path.cpp`, `phase_path.R` | Estimators: `phase_fit()` gives the Markov and the doubly robust path sum with influence functions and, with `parts = TRUE`, their difference by type of transition (Theorem 1), `markov_check()` the check of the Markov assumption, `group_total()` the total for a group |
-| `analysis.R`, `report.R` | All examples. Writes `results/Tables.xlsx`, `results/Figures.pptx` and the PNG files, and updates the tables in the two documents |
+| `analysis.R`, `report.R` | All examples. Writes `results/Tables.xlsx`, `results/Figures.pptx`, the PNG files and, in `submission/`, TIFF files of the figures, and updates the tables in the two documents |
+| `reference.docx`, `reference_journal.docx`, `word_layout.lua` | Styles and layout of the Word files |
 | `simulation.R` | Simulation study. The estimates of every replicate are stored in `results/sim_*.rds`, the average errors over the curve in `results/curve_*.rds` |
-| `checks.R` | Comparison of the programs with independent calculations (Supplement S10) |
+| `checks.R` | Comparison of the programs with independent calculations and computing times (Supplement S10) |
 
 ## Use
 
@@ -39,4 +40,4 @@ sum(f$p_dr[f$a > 14])    # proportion with more than 14 days
 colSums(f$part[f$a > 14, ])    # difference from the Markov path sum for this proportion, by type of transition
 ```
 
-The results were produced with R 4.6.1 and the packages data.table, magrittr, jstable, survival, mstate, JM, msm, mvtnorm, geepack, Rcpp, ggplot2, patchwork, scales, flextable, flexlsx, openxlsx2, officer, rvg and Rmpfr (timereg for `checks.R`). Quarto is needed for the Word files, and a C++ compiler with OpenMP for `phase_path.cpp`.
+The results were produced with R 4.6.1 and the packages data.table, magrittr, jstable, survival, mstate, JM, msm, mvtnorm, geepack, Rcpp, ggplot2, patchwork, scales, flextable, flexlsx, openxlsx2, officer, rvg, ragg and Rmpfr (timereg for `checks.R`). Quarto is needed for the Word files, and a C++ compiler with OpenMP for `phase_path.cpp`.
