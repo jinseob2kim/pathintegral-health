@@ -10,7 +10,8 @@ sourceCpp("phase_path.cpp")
 #      e.g. utilities 1, 0.5, 0 -> r = c(2, 1, 0), unit = 0.5
 # absorbing: which states are never left (a state with reward 0 need not be absorbing)
 # by_state:  FALSE = one censoring distribution for everybody, TRUE = a separate censoring hazard in every state
-phase_fit <- function(soj, m, r, absorbing, unit = 1, cost = matrix(0, length(r), length(r)), by_state = FALSE, dr = TRUE, infl = TRUE, threads = 1) {
+# parts:     TRUE = also the difference p_dr - p by type of transition (Theorem 1): matrix `part` with one column "x>y" per transition
+phase_fit <- function(soj, m, r, absorbing, unit = 1, cost = matrix(0, length(r), length(r)), by_state = FALSE, dr = TRUE, infl = TRUE, threads = 1, parts = FALSE) {
   K <- length(r)
   stopifnot(length(absorbing) == K, c(r, cost) >= 0, c(r, cost) %% 1 == 0)
   s <- soj[, .(id, state, entry, exit, to)]
@@ -30,7 +31,7 @@ phase_fit <- function(soj, m, r, absorbing, unit = 1, cost = matrix(0, length(r)
   a0 <- a0 - a0[first]
   j <- 0:(N %/% 2)
   u <- 2 * pi * j / N
-  f <- with(s, phase_estimate(id, state, entry, exit, to, a0, n, na$Y, na$dL, pi0, r, cost, absorbing, ch$lam, ch$risk, ch$pooled, u, m, dr, infl, threads))
+  f <- with(s, phase_estimate(id, state, entry, exit, to, a0, n, na$Y, na$dL, pi0, r, cost, absorbing, ch$lam, ch$risk, ch$pooled, u, m, dr, infl, threads, parts))
   full <- function(z) if (is.matrix(z)) cbind(z, Conj(z[, rev(seq_len(N - length(j)) + 1L), drop = FALSE])) else c(z, Conj(z[rev(seq_len(N - length(j)) + 1L)]))
   inv <- function(z) if (is.matrix(z)) Re(t(mvfft(t(full(z))))) / N else Re(fft(full(z))) / N # finite Fourier inversion, exact on the lattice
   out <- list(a = (0:(N - 1)) * unit, N = N, n = n, u = u / unit, phi = f$phi, p = inv(f$phi), dL = na$dL, Y = na$Y, pi0 = pi0, lamC = ch$lam, by_state = by_state, absorbing = absorbing, r = r, cost = cost, soj = s)
@@ -39,6 +40,11 @@ phase_fit <- function(soj, m, r, absorbing, unit = 1, cost = matrix(0, length(r)
     out$phi_dr <- f$phi_dr
     out$p_dr <- inv(f$phi_dr)
     if (infl) out$IF_dr <- inv(f$IF_dr)
+    if (parts) {
+      e <- CJ(y = seq_len(K), x = seq_len(K))[x != y & !absorbing[x]] # columns of f$part in the order x + K * (y - 1)
+      z <- matrix(f$part, length(j))
+      out$part <- matrix(as.numeric(unlist(lapply(e$x + K * (e$y - 1L), function(k) inv(z[, k])))), N, nrow(e), dimnames = list(NULL, e[, paste(x, y, sep = ">")]))
+    }
   }
   # outcome accumulated by the end of observation, and whether it is complete (absorbed or followed to m)
   out$obs <- s[, .(id, inc, exit, to)][, .(acc = sum(inc), end = last(exit), done = last(to) > 0 | last(exit) >= m), by = id]

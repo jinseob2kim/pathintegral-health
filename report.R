@@ -19,7 +19,7 @@ curve.dt <- function(x, e) {
 } # 1 + 1e-15 would be dropped by the axis limits and crash rvg::dml
 
 # Figure 1: 환자 8명의 예 --------------------------------------------------------------------
-mcol <- c("Path integral" = "#7a8794", "Doubly robust" = "#6a4ce2", "Kaplan\u2013Meier" = "#f47230")
+mcol <- setNames(c("#7a8794", "#6a4ce2", "#f47230"), c(est.name, "Kaplan\u2013Meier"))
 arc <- data.table(t = seq(0, pi, length.out = 200))
 deg <- function(a, len = 1) data.table(x = len * cos(pi * a / 18), y = len * sin(pi * a / 18)) # months -> direction
 arrow.plot <- function(title, d, col, lty = rep("solid", length(col))) { # d: x, y, what
@@ -83,13 +83,14 @@ c3 <- rbind(lapply(c("path", "dr"), function(e) {
 }) %>% rbindlist(), data.table(est = "Kaplan\u2013Meier", a = 0:27, S = cv.k$surv, se = NA))[, `:=`(lo = pmax(S - 1.96 * se, 0), hi = pmin(S + 1.96 * se, 1))]
 c3 <- rbind(c3, c3[a == 27][, a := 28])[, est := factor(est, names(mcol))] # 마지막 구간 (27일 초과) = 28일 모두 사용한 비율
 f3b <- ggplot(c3, aes(a, S, color = est)) +
-  geom_ribbon(data = c3[est == "Doubly robust" & a < 28, .(x = c(a, a + 1), lo, hi), by = a], aes(x, ymin = lo, ymax = hi), inherit.aes = FALSE, fill = mcol[["Doubly robust"]], alpha = 0.12) +
+  geom_ribbon(data = c3[est == est.name[["dr"]] & a < 28, .(x = c(a, a + 1), lo, hi), by = a], aes(x, ymin = lo, ymax = hi), inherit.aes = FALSE, fill = mcol[[est.name[["dr"]]]], alpha = 0.12) +
   geom_step(aes(linetype = est), linewidth = 0.8) +
   scale_color_manual(values = mcol) +
   scale_linetype_manual(values = c("solid", "solid", "42")) +
   scale_y_continuous(labels = pct, limits = c(0, 1)) +
   scale_x_continuous(breaks = seq(0, 28, 7)) +
   labs(title = "Days on a ventilator, A", x = "a, days", y = "Patients with A > a") +
+  guides(color = guide_legend(nrow = 2)) +
   theme(aspect.ratio = 0.62, legend.box.spacing = unit(2, "pt"), legend.key.width = unit(0.8, "cm"))
 t3 <- data.table(days = seq_along(cv.total$dr) - 1, p = cv.total$dr)[, bin := 10 * (days %/% 10)][, .(p = sum(p)), by = bin][bin <= 400]
 f3c <- ggplot(t3, aes(bin + 5, p)) +
@@ -246,7 +247,7 @@ f5b <- ggplot(df4, aes(bin, p, fill = side)) +
 c5 <- lapply(c("Placebo", "Prednisone"), function(x) lapply(names(est.name), curve.dt, x = x) %>% rbindlist()) %>% rbindlist()
 c5[, est := factor(est, est.name)]
 end5 <- c5[, .SD[.N], by = .(Arm, est)][, y := S + fifelse(S == max(S), 0.025, -0.025), by = Arm]
-ecol <- c(`Path integral` = "#7a8794", `Doubly robust` = "#6a4ce2")
+ecol <- mcol[est.name]
 f6a <- ggplot(c5, aes(a, S, color = est, fill = est)) +
   geom_ribbon(aes(ymin = lo, ymax = hi), alpha = 0.1, color = NA) +
   geom_step(linewidth = 0.8) +
@@ -256,25 +257,31 @@ f6a <- ggplot(c5, aes(a, S, color = est, fill = est)) +
   scale_fill_manual(values = ecol) +
   scale_y_continuous(labels = pct, limits = c(0, 1)) +
   scale_x_continuous(breaks = 0:5, limits = c(0, 5.7)) +
-  labs(title = "Time alive with normal prothrombin within 5 years", x = "a, years", y = "Patients with A > a") +
+  labs(title = "Time alive and recorded as normal within 5 years", x = "a, years", y = "Patients with A > a") +
   theme(aspect.ratio = 0.62, legend.box.spacing = unit(2, "pt"))
 g5 <- lapply(c("Placebo", "Prednisone"), function(x) {
   f <- pool[[x]]
   k <- mk[[x]]
-  data.table(Arm = x, a = f$a / yr, gap = k$gap, se = sqrt(colSums(k$IF^2)) / f$n)[a < m / yr][unique(round(seq(1, .N, length.out = 500)))]
+  data.table(Arm = x, a = f$a / yr, gap = k$gap, se = sqrt(colSums(k$IF^2)) / f$n, -apply(f$part, 2, cumsum))[a < m / yr][unique(round(seq(1, .N, length.out = 500)))]
 }) %>% rbindlist()
+# parts of the difference by type of transition (Theorem 1): color = state that is left, dashed = to death
+move.name <- c(gap = "All transitions", `1>2` = "Normal to low", `1>3` = "Normal to dead", `2>1` = "Low to normal", `2>3` = "Low to dead")
+g5.part <- melt(g5, id.vars = c("Arm", "a"), measure.vars = names(move.name), variable.name = "move")[, move := factor(move.name[as.character(move)], move.name)]
 p5 <- data.table(Arm = c("Placebo", "Prednisone"))[, lab := sapply(Arm, function(x) sprintf("largest gap %.1f points, P %s", 100 * mk[[x]]$max, if (mk[[x]]$p < 0.001) "< 0.001" else sprintf("= %.2f", mk[[x]]$p)))]
 f6b <- ggplot(g5, aes(a, 100 * gap)) +
   geom_hline(yintercept = 0, color = "#aab4be", linewidth = 0.4) +
   geom_ribbon(aes(ymin = 100 * (gap - 1.96 * se), ymax = 100 * (gap + 1.96 * se)), alpha = 0.14, fill = "#3d4a57") +
-  geom_step(color = "#3d4a57", linewidth = 0.8) +
+  geom_step(data = g5.part, aes(y = 100 * value, color = move, linetype = move, linewidth = move)) +
   geom_text(data = p5, aes(x = 0, y = 13.5, label = lab), hjust = 0, size = 3.5, color = ink) +
+  scale_color_manual(values = setNames(c("#3d4a57", "#257de0", "#257de0", "#f47230", "#f47230"), move.name)) +
+  scale_linetype_manual(values = setNames(c("solid", "solid", "42", "solid", "42"), move.name)) +
+  scale_linewidth_manual(values = setNames(c(0.9, 0.6, 0.6, 0.6, 0.6), move.name)) +
   facet_wrap(~Arm) +
   scale_x_continuous(breaks = 0:5, limits = c(0, 5.7)) +
   coord_cartesian(ylim = c(-7, 14.5)) +
   scale_y_continuous(labels = minus) +
-  labs(title = "Doubly robust minus path integral, common censoring weights", x = "a, years", y = "Percentage points") +
-  theme(aspect.ratio = 0.62)
+  labs(title = "Doubly robust minus Markov path sum by type of transition, common censoring weights", x = "a, years", y = "Percentage points") +
+  theme(aspect.ratio = 0.62, legend.box.spacing = unit(2, "pt"), legend.key.width = unit(24, "pt"))
 
 plot_list <- list(
   Figure1 = (f1a + labs(tag = "A") | f1b + labs(tag = "B")) / (f1c + labs(tag = "C") | f1d + labs(tag = "D")),
@@ -342,6 +349,23 @@ main.tab <- rbind(one.arm[est != "mono", .(est, qty, col = as.character(Arm), va
 main.tab[, `:=`(lo = value - 1.96 * se, hi = value + 1.96 * se)][, cell := fifelse(qty == "mean", rng(value, lo, hi, 2), rng(100 * value, 100 * lo, 100 * pmin(hi, top), 1))][, Quantity := factor(main.qty[qty], main.qty)]
 tab4 <- dcast(main.tab[est == "dr" & col %in% c("Observation", "Levamisole + 5-FU", "Levamisole + 5-FU versus observation")], Quantity ~ col, value.var = "cell", fill = "")[, .(Quantity, Observation, `Levamisole + 5-FU`, `Levamisole + 5-FU versus observation`)]
 tab5 <- dcast(main.tab[col %in% c("Placebo", "Prednisone", "Prednisone versus placebo") & !qty %in% c("better", "same", "worse")], Quantity ~ col + est, value.var = "cell", fill = "", sep = ": ")[, c("Quantity", paste(rep(c("Placebo", "Prednisone", "Prednisone versus placebo"), each = 2), c("path", "dr"), sep = ": ")), with = FALSE]
+# 전이별 분해 (Theorem 1): 두 추정값의 신뢰구간은 Wald, 차이와 전이별 기여는 bootstrap percentile
+row6 <- c(path = "Markov path sum, %", dr = "Doubly robust path sum, %", free = "Without the Markov assumption, %", gap = "Doubly robust minus Markov, points", `1>2` = "Part from normal to low", `1>3` = "Part from normal to dead", `2>1` = "Part from low to normal", `2>3` = "Part from low to dead")
+tab6 <- rbind(free[, .(Arm, item, qty, value, lo = value - 1.96 * se, hi = value + 1.96 * se)], part[!item %in% c("path", "dr"), .(Arm, item, qty, value, lo, hi)])[, cell := fifelse(lo == hi | abs(hi - lo) < 1e-9, "0", rng(100 * value, 100 * lo, 100 * hi, 1))] %>%
+  dcast(factor(item, names(row6)) ~ factor(Arm, cir) + factor(qty, c("full", "ever")), value.var = "cell") %>%
+  .[, item := row6[as.character(item)]] %>%
+  setnames(c("Quantity", paste0(rep(cir, each = 2), c(": normal at every visit for 5 years", ": normal at one visit or more"))))
+# 방문 사이의 변화 날짜에 따른 민감도
+row10 <- c(recorded = "At the visit that found it (recorded histories)", middle = "Midway between the two visits", early = "On the day after the earlier visit", most = "Wherever the normal time becomes longest", least = "Wherever the normal time becomes shortest", model = "Not placed (Markov model for states seen only at visits)")
+tabS10 <- rbind(dated[qty != "gap", .(version, Arm, qty, cell = fifelse(qty %in% c("mean", "HR"), rng(value, lo, hi, 2), rng(100 * value, 100 * lo, 100 * hi, 1)))], dated.diff[, .(version, Arm, qty, cell = fifelse(qty == "mean", rng(value, lo, hi, 2), rng(100 * value, 100 * lo, 100 * hi, 1)))],
+                dated[qty == "gap", .(version, Arm, qty, cell = sprintf("%.1f (%s)", 100 * value, fifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))))], seen[qty != "planned", .(version = "model", Arm, qty = fifelse(qty == "mean", "mean", "path"), cell = fifelse(qty == "mean", rng(value, lo, hi, 2), rng(100 * value, 100 * lo, 100 * hi, 1)))]) %>%
+  dcast(factor(Arm, c(cir, "Prednisone versus placebo")) + factor(version, names(row10)) ~ factor(qty, c("mean", "path", "dr", "km", "gap", "HR")), value.var = "cell", fill = "") %>%
+  .[, version := row10[as.character(version)]] %>%
+  setnames(c("Arm", "Change between two visits placed", "Mean, years", "All 5 years, %: Markov", "All 5 years, %: doubly robust", "All 5 years, %: Kaplan\u2013Meier", "Largest absolute difference, points (P)", "Hazard ratio")) %>%
+  .[, Arm := as.character(Arm)]
+# 연속된 두 방문
+odds <- dcast(memory[, .(Arm, returned = 1L, adjusted = paste0("or.", adjusted), cell = rng(OR, lo, hi, 2))], Arm + returned ~ adjusted, value.var = "cell")
+tabS11 <- odds[pair.n[, .(Arm = as.character(Arm), returned, pairs, patients, next.low, index, months)], on = c("Arm", "returned")][, .(Arm, `Values at earlier visits` = c("All normal", "One low value or more")[returned + 1], `Pairs of visits (patients)` = sprintf("%d (%d)", pairs, patients), `Low value at the next visit, n (%)` = sprintf("%d (%.1f)", next.low, 100 * next.low / pairs), `Index at the first visit, median` = fmt(index, 0), `Months to the next visit, median` = fmt(months), `Odds ratio, adjusted for time` = fcoalesce(or.time, "Reference"), `Odds ratio, also adjusted for the index` = fcoalesce(or.index, "Reference"))]
 cens.n <- sapply(fit, function(f) sprintf("%d of %d", f$obs[done == FALSE, .N], f$n))
 mk.txt <- function(x) sapply(x, function(z) sprintf("%s, largest gap %.1f points, P %s", z, 100 * mk[[z]]$max, if (mk[[z]]$p < 0.001) "< 0.001" else sprintf("= %.3f", mk[[z]]$p))) %>% paste(collapse = "; ")
 
@@ -356,7 +380,7 @@ simtab <- function(k) {
 tabS1 <- simtab(500)
 tabS2 <- simtab(200)
 # 본문용 요약: 곡선 전체에서 가장 큰 bias 와 4년 확률의 95% CI 포함률
-main.es <- c(naive = "Kaplan\u2013Meier", zt_marginal = "Zhao\u2013Tsiatis, common weights", zt_state = "Zhao\u2013Tsiatis, weights by state", path = "Path integral", dr_state = "Doubly robust, weights by state")
+main.es <- c(naive = "Kaplan\u2013Meier", zt_marginal = "Zhao\u2013Tsiatis, common weights", zt_state = "Zhao\u2013Tsiatis, weights by state", path = est.name[["path"]], dr_state = paste0(est.name[["dr"]], ", weights by state"))
 main.cell <- function(d, measure) dcast(d[estimator %in% names(main.es) & n == 500], scenario ~ estimator, value.var = "cell")[, c(list(Measure = measure, Scenario = unname(sc.name[scenario])), .SD), .SDcols = names(main.es)]
 tab2 <- rbind(main.cell(copy(curve.max)[, cell := fmt(100 * bias, 1, TRUE)], "Largest bias, points"), main.cell(copy(sim.sum)[target == "S208"][, cell := fmt(100 * cover)], "Coverage at 4 years, %"))
 sim.foot <- function(k, curve = TRUE) {
@@ -417,7 +441,7 @@ tabS3 <- dcast(sim.sum[target == "S130" & estimator %in% names(es.name)[1:8]], s
 tabS3 <- tabS3[, .(Scenario = sc.name[scenario], Estimator = es.method[as.character(estimator)], Weights = es.weight[as.character(estimator)], Bias_200 = fmt(100 * bias_200, 1, TRUE), RMSE_200 = fmt(100 * rmse_200), Cov_200 = fmt(100 * cover_200), Bias_500 = fmt(100 * bias_500, 1, TRUE), RMSE_500 = fmt(100 * rmse_500), Cov_500 = fmt(100 * cover_500))]
 tabS3 <- cbind(tabS3, dcast(curve.max[estimator %in% names(es.name)[1:8]][, cell := sprintf("%s (%.1f y)", fmt(100 * bias, 1, TRUE), a / 52)], scenario + estimator ~ n, value.var = "cell")[, estimator := factor(estimator, names(es.name))][order(scenario, estimator), .(Max_200 = `200`, Max_500 = `500`)])
 setcolorder(tabS3, c("Scenario", "Estimator", "Weights", "Bias_200", "RMSE_200", "Cov_200", "Max_200"))
-boot.txt <- covid.boot[, sprintf("In %.1f%% of the bootstrap samples a state that was still occupied according to the estimate had nobody under observation before day 28; its later transitions were set to 0. Without these samples the interval is %s (path integral) and %s (doubly robust).", 100 * empty[1], sprintf("%.0f\u2013%.0f", lo, hi)[est == "path"], sprintf("%.0f\u2013%.0f", lo, hi)[est == "dr"])]
+boot.txt <- covid.boot[, sprintf("In %.1f%% of the bootstrap samples a state that was still occupied according to the estimate had nobody under observation before day 28; its later transitions were set to 0. Without these samples the interval is %s (Markov path sum) and %s (doubly robust path sum).", 100 * empty[1], sprintf("%.0f\u2013%.0f", lo, hi)[est == "path"], sprintf("%.0f\u2013%.0f", lo, hi)[est == "dr"])]
 tabS9 <- mono[, .(`Data set or arm` = Arm, `Lattice values` = format(points, big.mark = ","), `Values with negative mass, n (%)` = sprintf("%s (%.0f)", format(days, big.mark = ",", trim = TRUE), 100 * days / points), `Sum of negative mass, %` = fmt(100 * mass, 2), `Largest rise above the running minimum, points` = fmt(100 * rise, 2), `Largest change by rearrangement, points` = fmt(100 * shift, 2))]
 # doubly robust estimator against the two existing weighted estimators and their variants (Supplement S10), all with state-specific weights
 var.name <- c(zt_state = "Weights estimated for each threshold (Table 2)", zt_fixed = "One set of weights for all thresholds", zt_known = "For each threshold, follow-up ends when it is out of reach", zt_improved = "Improved estimator of 1999, outcome so far as auxiliary variable", os_state = "Prediction from all followed patients in the state (Table S1)", os_state1 = "Prediction from those who have not passed the threshold", os_state3 = "The same, within thirds of the outcome so far")
@@ -434,14 +458,20 @@ ft_list <- list(
     align(j = 1:2, align = "left", part = "all") %>%
     align(align = "left", part = "footer") %>%
     hline(i = 6),
-  `Table 3` = base.ft(tab3, "Table 3. Days on a ventilator within 28 days, 53 patients hospitalized with severe COVID-19", c("Estimate (95% confidence interval). Path integral and doubly robust: Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards; doubly robust with state-specific censoring weights. Kaplan\u2013Meier: applied to the accumulated ventilator days, Greenwood standard errors; this method can be biased and is shown for comparison only.", sprintf("Total for 20 patients: distribution of the sum for 20 independent patients, from the 20th power of the path sum (doubly robust: estimated distribution sorted to be proper); percentile interval from %s bootstrap samples of patients. %d of 53 patients were censored before day 28.", format(covid.boot$samples[1], big.mark = ","), cv.fit$obs[, sum(!done)]), boot.txt, sprintf("Markov check: largest gap %.1f points, P = %.2f.", 100 * cv.mk$max, cv.mk$p)), 2.6, 1.7) %>%
-    set_header_labels(km = "Kaplan\u2013Meier on ventilator days", path = "Path integral", dr = "Doubly robust"),
+  `Table 3` = base.ft(tab3, "Table 3. Days on a ventilator within 28 days, 53 patients hospitalized with severe COVID-19", c("Estimate (95% confidence interval). Markov and doubly robust path sum: Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards; doubly robust path sum with state-specific censoring weights. Kaplan\u2013Meier: applied to the accumulated ventilator days, Greenwood standard errors; this method can be biased and is shown for comparison only.", sprintf("Total for 20 patients: distribution of the sum for 20 independent patients, from the 20th power of the path sum (doubly robust: estimated distribution sorted to be proper); percentile interval from %s bootstrap samples of patients. %d of 53 patients were censored before day 28.", format(covid.boot$samples[1], big.mark = ","), cv.fit$obs[, sum(!done)]), boot.txt, sprintf("Markov check: largest gap %.1f points, P = %.2f.", 100 * cv.mk$max, cv.mk$p)), 2.6, 1.7) %>%
+    set_header_labels(km = "Kaplan\u2013Meier on ventilator days", path = est.name[["path"]], dr = est.name[["dr"]]),
   `Table 4` = base.ft(tab4, "Table 4. Quality-adjusted years within five years, adjuvant colon cancer trial", c("Doubly robust estimates with state-specific censoring weights (95% confidence interval); Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards. Weights: disease-free 1, after recurrence 0.5, dead 0.", "Last column, first four rows: difference between the arms in years or percentage points. Last four rows: one random patient from each arm; win probability: the treated patient has more, plus one half of the chance of the same outcome.", sprintf("Censored before five years: observation %s, levamisole + 5-FU %s.", cens.n[1], cens.n[3])), 2, 1.7),
-  `Table 5` = base.ft(tab5, "Table 5. Years alive with normal prothrombin within five years, cirrhosis trial", c("Estimate (95% confidence interval). Path integral: assumes that the next transition depends only on the current state and the day. Doubly robust: state-specific censoring weights. Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards.", "Prednisone versus placebo: difference between the arms in years or percentage points; win probability: chance that a random patient on prednisone has more time than a random patient on placebo, plus one half of the chance of a tie.", sprintf("Censored before five years: placebo %s, prednisone %s.", cens.n[4], cens.n[5]), paste0("Markov check with common weights and 2,000 Gaussian multipliers: ", mk.txt(names(fit)[4:5]), ".")), 1.6, 1.45) %>%
-    set_header_labels(values = setNames(as.list(rep(c("Path integral", "Doubly robust"), 3)), names(tab5)[-1])) %>%
+  `Table 5` = base.ft(tab5, "Table 5. Years alive and recorded as normal within five years, cirrhosis trial", c("Recorded as normal: the last prothrombin index measured at a visit was at least 70%. The state between two visits is not known.", "Estimate (95% confidence interval). Markov path sum: assumes that the next transition depends only on the current state and the day. Doubly robust path sum: state-specific censoring weights. Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards.", "Prednisone versus placebo: difference between the arms in years or percentage points; win probability: chance that a random patient on prednisone has more time than a random patient on placebo, plus one half of the chance of a tie.", sprintf("Censored before five years: placebo %s, prednisone %s.", cens.n[4], cens.n[5]), paste0("Markov check with common weights and 2,000 Gaussian multipliers: ", mk.txt(names(fit)[4:5]), ".")), 1.6, 1.45) %>%
+    set_header_labels(values = setNames(as.list(rep(unname(est.name), 3)), names(tab5)[-1])) %>%
     add_header_row(values = c("", "Placebo", "Prednisone", "Prednisone versus placebo"), colwidths = c(1, 2, 2, 2)) %>%
     align(align = "center", part = "header") %>%
     bold(part = "header"),
+  `Table 6` = base.ft(tab6, "Table 6. Where the past enters: difference between the two path sums by type of transition, cirrhosis trial", c("Percent of patients or percentage points (95% confidence interval). Normal: prothrombin index of at least 70% at a visit. Markov path sum and doubly robust path sum (state-specific censoring weights): Wald intervals with influence-function standard errors. Difference and its parts (Theorem 1): percentile intervals from 1,000 bootstrap samples of patients; 0: this transition cannot contribute.", "Without the Markov assumption: Kaplan\u2013Meier estimate of the time to the first low value or death (Greenwood standard error), and Aalen\u2013Johansen estimate of the probability of a first normal value with death as competing event; both assume censoring that is independent of health and use the same recorded histories. Normal at one visit or more: recorded normal time above 0; a first normal value on the day of death adds no time and is not counted (one patient on prednisone)."), 2.3, 1.35) %>%
+    set_header_labels(values = setNames(as.list(c("", rep(c("Normal at every visit for 5 years", "Normal at one visit or more"), 2))), names(tab6))) %>%
+    add_header_row(values = c("", cir), colwidths = c(1, 2, 2)) %>%
+    align(align = "center", part = "header") %>%
+    bold(part = "header") %>%
+    padding(i = 5:8, j = 1, padding.left = 14),
   `Table S1` = sim.ft(tabS1, "Table S1. Performance of eight estimators of the distribution of accumulated health, 500 patients per arm", 500),
   `Table S2` = sim.ft(tabS2, "Table S2. Performance of eight estimators of the distribution of accumulated health, 200 patients per arm", 200),
   `Table S3` = base.ft(tabS3, "Table S3. Estimated probability of more than 2.5 quality-adjusted years, and largest bias over the whole curve, eight estimators", c(sim.foot(c(200, 500), FALSE), sprintf("Largest bias: the bias with the largest absolute value among the 520 thresholds between 0 and 5 years, with its position; Monte Carlo standard error at any threshold \u2264%s points.", up2(curve[estimator %in% names(es.name)[1:8], max(mcse)]))), 1.5, 0.8) %>%
@@ -468,8 +498,21 @@ ft_list <- list(
   `Table S5` = base.ft(tabS5, "Table S5. Baseline characteristics, adjuvant colon cancer trial", "Values are mean \u00b1 SD, median [IQR] for number of positive nodes, or n (%). Percentages exclude missing values. Number of nodes and the indicator of more than 4 nodes are shown as distributed; they disagree in 12 patients.", 3.2, 1.6),
   `Table S6` = trial.ft(tabS6, "Table S6. Quality-adjusted years within five years, adjuvant colon cancer trial", c(def.foot, con.foot, sprintf("Weights: disease-free 1, after recurrence 0.5, dead 0. Censored before five years: observation %s, levamisole %s, levamisole + 5-FU %s.", cens.n[1], cens.n[2], cens.n[3]), paste0("Markov check: ", mk.txt(names(fit)[1:3]), "."))),
   `Table S7` = base.ft(tabS7, "Table S7. Levamisole + 5-FU versus observation under different weights for time after recurrence", c("Doubly robust estimates (95% confidence interval) with state-specific censoring weights; Wald intervals with influence-function standard errors, which include the estimation of the transition and censoring hazards.", "Win probability: chance that a random patient treated with levamisole + 5-FU accumulates more than a random patient under observation, plus one half of the chance of a tie. Gain and loss: difference of at least one year between the two patients. Phase shift: difference between the directions of the two path sums at the half-turn frequency (0 years = 0\u00b0, 5 years = 180\u00b0), converted to years."), 2.1, 1.5),
-  `Table S8` = trial.ft(tabS8, "Table S8. Years alive with normal prothrombin within five years, cirrhosis trial", c(def.foot, con.foot, sprintf("Censored before five years: placebo %s, prednisone %s.", cens.n[4], cens.n[5]), paste0("Markov check: ", mk.txt(names(fit)[4:5]), "."))),
-  `Table S9` = base.ft(tabS9, "Table S9. Departures of the doubly robust estimate from a proper distribution", "Doubly robust estimate with state-specific censoring weights. The total mass is 1 in every arm. Possible values: lattice of accumulated time between 0 and the horizon (days in the COVID-19 data and the cirrhosis trial, half days in the colon cancer trial). Rise and change refer to the proportion of patients above a threshold, in percentage points. Rearrangement: the estimated proportions are sorted in decreasing order and kept between 0 and 1.", 1.6, 1.35)
+  `Table S8` = trial.ft(tabS8, "Table S8. Years alive and recorded as normal within five years, cirrhosis trial", c("Recorded as normal: the last prothrombin index measured at a visit was at least 70%. The state between two visits is not known.", def.foot, con.foot, sprintf("Censored before five years: placebo %s, prednisone %s.", cens.n[4], cens.n[5]), paste0("Markov check: ", mk.txt(names(fit)[4:5]), "."))),
+  `Table S9` = base.ft(tabS9, "Table S9. Departures of the doubly robust estimate from a proper distribution", "Doubly robust estimate with state-specific censoring weights. The total mass is 1 in every arm. Possible values: lattice of accumulated time between 0 and the horizon (days in the COVID-19 data and the cirrhosis trial, half days in the colon cancer trial). Rise and change refer to the proportion of patients above a threshold, in percentage points. Rearrangement: the estimated proportions are sorted in decreasing order and kept between 0 and 1.", 1.6, 1.35),
+  `Table S10` = base.ft(tabS10, "Table S10. Results for the cirrhosis trial when the changes between two visits are placed differently", c("Estimate (95% confidence interval); prednisone versus placebo: difference in years or percentage points. First five rows of each block: the values describe the histories constructed with the given placement. Mean: years alive and normal within five years, doubly robust path sum with state-specific weights. All 5 years: patients alive and normal without interruption for five years, by the Markov path sum, the doubly robust path sum and the Kaplan\u2013Meier estimate of the time to the first low value or death. Wald intervals with influence-function (Kaplan\u2013Meier: Greenwood) standard errors.", "Largest absolute difference: between the doubly robust and the Markov path sum with common weights, over all thresholds, with the P value of the Markov check (2,000 Gaussian multipliers). Hazard ratio, an average over follow-up: change from normal to low, patients who returned from a low value versus patients normal since entry; Cox model with time since randomization as time scale, delayed entry and robust standard errors.", "Longest and shortest normal time: if at most one change happened between two visits. Last row of each block: Markov model for states seen only at visits, with exact times of death (half a day after a visit on the same day) and transition intensities that are constant between the planned visits at 0, 3, 6 and 12 months and thereafter; it estimates the time and the proportion with a normal index at all times, also between visits. Interval from 2,000 draws of the parameters (asymptotic normal distribution) and of the proportion normal at entry (binomial distribution)."), 1.1, 1.05) %>%
+    width(j = 2, width = 2) %>%
+    merge_v(j = "Arm") %>%
+    valign(j = 1, valign = "top") %>%
+    align(j = 1:2, align = "left", part = "all") %>%
+    align(align = "left", part = "footer") %>%
+    hline(i = c(6, 12)),
+  `Table S11` = base.ft(tabS11, "Table S11. Low value at the next visit after a normal value, by the values at earlier visits, cirrhosis trial", "Pairs of consecutive visits within five years, the first with a normal value (index of at least 70%). Odds ratio (95% confidence interval) of a low value at the second visit: logistic regression with generalized estimating equations, independence working correlation and robust standard errors clustered by patient. Adjusted for time since randomization (natural spline with 3 degrees of freedom) and the logarithm of the time between the visits; last column also for the index at the first visit (natural spline with 3 degrees of freedom).", 0.9, 1.05) %>%
+    width(j = 2, width = 1.5) %>%
+    merge_v(j = "Arm") %>%
+    valign(j = 1, valign = "top") %>%
+    align(j = 1:2, align = "left", part = "all") %>%
+    align(align = "left", part = "footer")
 )
 wb <- wb_workbook()
 for (sn in names(ft_list)) {
@@ -486,7 +529,7 @@ md <- function(d, w) {
   d <- d[, lapply(.SD, as.character)]
   nm <- names(d)
   blk <- if (nm[1] %in% c("Comparison", "Measure")) d[[1]] else rep("", nrow(d))
-  for (j in intersect(c("Measure", "Scenario", "Estimator", "Quantity", "Comparison"), nm)) {
+  for (j in intersect(c("Measure", "Scenario", "Estimator", "Quantity", "Comparison", "Arm"), nm)) {
     v <- d[[j]]
     set(d, j = j, value = fifelse(v == shift(v, fill = "") & blk == shift(blk, fill = blk[1]), "", v))
   }
@@ -495,11 +538,12 @@ md <- function(d, w) {
 sim.nm <- c("Scenario", "Estimator", "Weights", "Bias, 1 y", "Cover, 1 y", "Bias, 4 y", "RMSE, 4 y", "Cover, 4 y", "Curve error", "Bias, WP", "RMSE, WP", "Cover, WP")
 sim.w <- c(24, 19, 15, rep(9, 9))
 blocks <- list(
-  TABLE2 = md(setnames(copy(tab2), c("Measure", "Scenario", main.es)), c(16, 32, rep(15, 5))), TABLE3 = md(setnames(copy(tab3), c("Quantity", "Kaplan\u2013Meier on ventilator days", "Path integral", "Doubly robust")), c(30, 22, 22, 22)),
-  TABLE4 = md(tab4, c(28, 22, 22, 26)), TABLE5 = md(setnames(copy(tab5), gsub(": dr", ": doubly robust", gsub(": path", ": path integral", names(tab5)))), c(24, rep(20, 6))),
+  TABLE2 = md(setnames(copy(tab2), c("Measure", "Scenario", main.es)), c(16, 32, rep(15, 5))), TABLE3 = md(setnames(copy(tab3), c("Quantity", "Kaplan\u2013Meier on ventilator days", unname(est.name))), c(30, 22, 22, 22)),
+  TABLE4 = md(tab4, c(28, 22, 22, 26)), TABLE5 = md(setnames(copy(tab5), gsub(": dr", ": doubly robust path sum", gsub(": path", ": Markov path sum", names(tab5)))), c(24, rep(20, 6))), TABLE6 = md(tab6, c(34, rep(22, 4))),
   TABLES1 = md(setnames(copy(tabS1), sim.nm), sim.w), TABLES2 = md(setnames(copy(tabS2), sim.nm), sim.w), TABLES3 = md(setnames(copy(tabS3), c("Scenario", "Estimator", "Weights", "Bias, n = 200", "RMSE, n = 200", "Cover, n = 200", "Largest bias, n = 200", "Bias, n = 500", "RMSE, n = 500", "Cover, n = 500", "Largest bias, n = 500")), c(22, 20, 15, 9, 9, 9, 18, 9, 9, 9, 18)),
   TABLES4 = md(setnames(copy(tabS4), c("Estimator", "Version", "Largest bias", paste0(c("1 y", "2.5 y", "4 y", "Curve"), rep(c(", n = 200", ", n = 500"), each = 4)))), c(17, 24, 15, rep(12.5, 8))),
   TABLES5 = md(tabS5, c(44, 20, 20, 22)), TABLES6 = md(setnames(copy(tabS6), "Block", "Comparison"), c(14, 24, 16, 22, 22, 24)), TABLES7 = md(tabS7, c(26, rep(20, 5))), TABLES8 = md(setnames(copy(tabS8), "Block", "Comparison"), c(14, 24, 16, 24, 24)), TABLES9 = md(tabS9, c(20, 14, 20, 18, 22, 22)),
+  TABLES10 = md(tabS10, c(12, 26, 16, 16, 16, 16, 15, 16)), TABLES11 = md(tabS11, c(12, 22, 14, 16, 13, 13, 17, 17)),
   MKC = sprintf("largest gap %.1f points, P = %.2f", 100 * cv.mk$max, cv.mk$p), MK6 = mk.txt(names(fit)[1:3]), MK8 = mk.txt(names(fit)[4:5])
 )
 # table captions: Word style "Table Caption", which keeps them on the page of the table

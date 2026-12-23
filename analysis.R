@@ -7,6 +7,8 @@ library(openxlsx2)
 library(officer)
 library(rvg)
 library(Rmpfr)
+library(msm)
+library(splines)
 source("global.R")
 source("phase_path.R")
 RNGkind("L'Ecuyer-CMRG")
@@ -14,7 +16,7 @@ set.seed(20261223)
 cores <- min(30, detectCores())
 yr <- 365.25
 half <- pi / m # half-turn frequency: 0 years = 0 degrees, 5 years = 180 degrees
-est.name <- c(path = "Path integral", dr = "Doubly robust")
+est.name <- c(path = "Markov path sum", dr = "Doubly robust path sum")
 # mono = 감소함수가 되도록 정렬한 (monotone rearrangement) doubly robust 추정값: 민감도 분석과 그림에 사용
 pick <- function(f, e) list(a = f$a, p = switch(e, path = f$p, dr = f$p_dr, mono = monotone(f$p_dr)), IF = if (e == "path") f$IF else f$IF_dr, n = f$n)
 
@@ -61,7 +63,7 @@ print(cv.never[, .N, by = .(never, done)])
 print(c(gap = cv.mk$max, at = cv.mk$at, p = cv.mk$p, lost = cv.fit$lost, substituted = cv.fit$subst))
 
 # 3. 두 임상시험의 추정 ------------------------------------------------------------------------
-# Colon: 무병 1, 재발 후 0.5, 사망 0 / Cirrhosis: 정상 prothrombin 으로 생존한 시간
+# Colon: 무병 1, 재발 후 0.5, 사망 0 / Cirrhosis: 마지막 방문의 prothrombin 이 정상인 채로 생존한 시간 (방문 사이의 실제 상태는 알 수 없음)
 des <- rbind(data.table(Trial = "Colon cancer", Arm = c("Observation", "Levamisole", "Levamisole + 5-FU")), data.table(Trial = "Cirrhosis", Arm = c("Placebo", "Prednisone")))
 dead <- c(FALSE, FALSE, TRUE)
 soj <- lapply(seq_len(nrow(des)), function(i) out.long[Trial == des$Trial[i] & Arm == des$Arm[i], .(id = rleid(id) - 1L, state, entry, exit, to)])
@@ -73,7 +75,7 @@ fit <- mclapply(names(soj), function(x) {
 }, mc.cores = min(cores, 5)) %>% setNames(names(soj))
 pool <- mclapply(names(soj), function(x) {
   w <- rew[[des[Arm == x, Trial]]]
-  phase_fit(soj[[x]], m, w$r, dead, unit = w$unit, by_state = FALSE)
+  phase_fit(soj[[x]], m, w$r, dead, unit = w$unit, by_state = FALSE, parts = TRUE)
 }, mc.cores = min(cores, 5)) %>% setNames(names(soj))
 seeds <- Reduce(function(s, x) nextRNGStream(s), names(pool), accumulate = TRUE, init = .Random.seed)[-1] # 군마다 난수 stream 을 고정: 코어 수가 달라도 같은 P 값
 mk <- mclapply(seq_along(pool), function(k) {
@@ -186,11 +188,14 @@ print(mono.diff[, .(largest.change = max(abs(change))), by = .(kind, qty)], digi
 print(mono, digits = 3)
 
 # 5년 내내 상태 1 유지: 첫 이탈까지의 Kaplan-Meier (Markov 가정 불필요) 로 P(A = 5y) 를 따로 계산해 비교.
-# 마지막 날 끝의 이탈은 A 를 줄이지 않으므로 m - 1 일의 생존확률을 사용
+# 마지막 날 끝의 이탈은 A 를 줄이지 않으므로 m - 1 일의 생존확률을 사용. 처음부터 상태 1 이 아닌 환자는 0일에 이탈한 것으로 둠
+first.exit <- function(s) {
+  k <- summary(survfit(Surv(exit, to > 0) ~ 1, data = s[, .SD[1], by = id][state != 1, `:=`(exit = 0L, to = 1L)]), times = m - 1L, extend = TRUE)
+  c(k$surv, k$std.err)
+}
 stay <- lapply(names(soj), function(x) {
-  z <- soj[[x]][, .SD[1], by = id]
-  k <- summary(survfit(Surv(exit, to > 0) ~ 1, data = z[state == 1]), times = m - 1L, extend = TRUE)
-  data.table(Arm = x, KM = z[, mean(state == 1)] * k$surv)
+  k <- first.exit(soj[[x]])
+  data.table(Arm = x, KM = k[1], KM.se = k[2])
 }) %>% rbindlist()
 stay <- dcast(one.arm[qty == "full" & est != "mono"], Arm ~ est, value.var = "value")[stay, on = "Arm"]
 print(stay)
@@ -210,6 +215,113 @@ hazard <- lapply(c("Placebo", "Prednisone"), function(x) {
 cum.leave <- function(d) last(survfit(Surv(entry, exit, to > 0) ~ 1, data = d)$cumhaz)
 hazard[, `:=`(cum_all = sapply(Arm, function(x) cum.leave(hz[Arm == x])), cum_since_entry = sapply(Arm, function(x) cum.leave(hz[Arm == x & returned == 0])))]
 print(hazard, digits = 3)
+# 비례위험 가정이 맞지 않으므로 첫 1년과 그 이후로 나눈 위험비도 계산
+hazard.period <- lapply(c("Placebo", "Prednisone"), function(x) {
+  dd <- as.data.table(survSplit(Surv(entry, exit, event) ~ ., data = hz[Arm == x, .(id, entry, exit, event = as.integer(to == 2), returned)], cut = 365, episode = "period"))
+  z <- summary(coxph(Surv(entry, exit, event) ~ returned:factor(period), data = dd, cluster = id))$conf.int
+  data.table(Arm = x, period = c("first year", "later"), HR = z[, 1], lo = z[, 3], hi = z[, 4])
+}) %>% rbindlist()
+print(hazard.period, digits = 3)
+
+# 과거가 어느 전이를 통해 들어오는지 (Theorem 1) 와 과거로 상태를 나눈 모형 (간경변) -------------------------------------
+# full = 모든 방문에서 정상으로 기록된 채 5년 생존, ever = 기록된 정상 기간이 0보다 김 (사망 당일에 처음 정상인 환자 1명은 기간이 0이므로 제외)
+cir <- c("Placebo", "Prednisone")
+ends <- function(a) cbind(full = as.numeric(a >= m), ever = as.numeric(a > 0))
+by.part <- function(s, b = TRUE) {
+  f <- suppressWarnings(phase_fit(s, m, rew$Cirrhosis$r, dead, by_state = b, infl = FALSE, parts = TRUE))
+  crossprod(ends(f$a), cbind(path = f$p, dr = f$p_dr, gap = f$p_dr - f$p, f$part))
+}
+part <- lapply(cir, function(x) {
+  row <- split(seq_len(nrow(soj[[x]])), soj[[x]]$id)
+  bt <- mclapply(1:1000, function(b) {
+    set.seed(b)
+    i <- row[sample(length(row), replace = TRUE)]
+    by.part(soj[[x]][unlist(i)][, id := rep(seq_along(i) - 1L, lengths(i))])
+  }, mc.cores = cores) %>% simplify2array()
+  as.data.table(as.table(by.part(soj[[x]]))) %>% setnames(c("qty", "item", "value")) %>%
+    .[, `:=`(Arm = x, lo = as.vector(apply(bt, 1:2, quantile, 0.025)), hi = as.vector(apply(bt, 1:2, quantile, 0.975)))]
+}) %>% rbindlist()
+print(dcast(part, Arm + qty ~ item, value.var = "value"), digits = 3)
+# 공통 가중치로 계산한 전이별 분해: 환자 간 가중치의 차이가 없으므로 누적값과 전이의 관계만 반영
+part.common <- lapply(cir, function(x) as.data.table(as.table(by.part(soj[[x]], FALSE)))[, Arm := x]) %>% rbindlist() %>% setnames(c("qty", "item", "value", "Arm"))
+print(dcast(part.common, Arm + qty ~ item, value.var = "value"), digits = 3)
+# 두 추정값과, Markov 가정이 없는 계산: full 은 첫 이탈까지의 Kaplan-Meier, ever 는 첫 정상 기록과 그 전의 사망을 경쟁위험으로 둔 Aalen-Johansen (0일이 있어 하루씩 뒤로 옮김)
+free <- lapply(cir, function(x) {
+  z <- soj[[x]][, .SD[1], by = id][, `:=`(day = fifelse(state == 1, 0L, exit), event = factor(fifelse(state == 1 | to == 1, 1, fifelse(to == 3, 2, 0)), 0:2))]
+  k <- summary(survfit(Surv(day + 1, event) ~ 1, data = z), times = m, extend = TRUE)
+  e <- lapply(names(est.name), function(v) t(apply(ends(fit[[x]]$a), 2, function(h) lin(pick(fit[[x]], v)$p, pick(fit[[x]], v)$IF, h)))) %>% do.call(what = rbind)
+  data.table(Arm = x, item = rep(c("free", names(est.name)), each = 2), qty = c("full", "ever"), value = c(stay[Arm == x, KM], k$pstate[1, 2], e[, 1]), se = c(stay[Arm == x, KM.se], k$std.err[1, 2], e[, 2]))
+}) %>% rbindlist()
+# 정상과 낮음을 각각 '처음부터' 와 '한 번 이상 바뀐 뒤' 로 나눈 5상태 모형
+divided <- mclapply(cir, function(x) {
+  f <- phase_fit(out.visit[version == "recorded" & Arm == x, .(id = rleid(id) - 1L, state = state5, entry, exit, to = to5)], m, c(1L, 0L, 1L, 0L, 0L), c(rep(FALSE, 4), TRUE), by_state = FALSE)
+  assign(".Random.seed", seeds[[match(x, names(pool))]], envir = .GlobalEnv)
+  k <- markov_check(f, B = 2000)
+  e <- apply(ends(f$a), 2, function(h) lin(f$p, f$IF, h))
+  data.table(Arm = x, qty = colnames(e), value = e[1, ], se = e[2, ], max = k$max, at = k$at / yr, p = k$p)
+}, mc.cores = 2) %>% rbindlist()
+print(free, digits = 4)
+print(divided, digits = 3)
+
+# 방문 사이의 변화 날짜를 달리 정한 이력으로 간경변 분석을 반복: recorded 는 위의 결과와 같아야 함 -----------------------------
+job <- CJ(version = names(place), Arm = cir, sorted = FALSE)
+dated <- mclapply(seq_len(nrow(job)), function(i) {
+  x <- job$Arm[i]
+  z <- out.visit[version == job$version[i] & Arm == x]
+  s <- z[, .(id = rleid(id) - 1L, state, entry, exit, to)]
+  f <- phase_fit(s, m, rew$Cirrhosis$r, dead, by_state = TRUE)
+  assign(".Random.seed", seeds[[match(x, names(pool))]], envir = .GlobalEnv)
+  k <- markov_check(phase_fit(s, m, rew$Cirrhosis$r, dead, by_state = FALSE), B = 2000)
+  h <- summary(coxph(Surv(entry, exit, to == 2) ~ later, data = z[state == 1 & exit > entry], cluster = id))$conf.int
+  all5 <- as.numeric(f$a >= m)
+  e <- rbind(mean = lin(f$p_dr, f$IF_dr, f$a / yr), path = lin(f$p, f$IF, all5), dr = lin(f$p_dr, f$IF_dr, all5), km = first.exit(s))
+  rbind(data.table(job[i], qty = rownames(e), value = e[, 1], se = e[, 2]), data.table(job[i], qty = c("HR", "gap"), value = c(h[1], k$max), lo = c(h[3], NA), hi = c(h[4], NA), p = c(NA, k$p)), fill = TRUE)
+}, mc.cores = min(cores, 10)) %>% rbindlist()
+dated[!is.na(se), `:=`(lo = value - 1.96 * se, hi = value + 1.96 * se)]
+dated.diff <- merge(dated[Arm == "Prednisone" & !is.na(se)], dated[Arm == "Placebo", .(version, qty, v0 = value, s0 = se)], by = c("version", "qty"), sort = FALSE)[, .(version, Arm = "Prednisone versus placebo", qty, value = value - v0, se = sqrt(se^2 + s0^2))][, `:=`(lo = value - 1.96 * se, hi = value + 1.96 * se)]
+print(dcast(dated, Arm + version ~ qty, value.var = "value"), digits = 3)
+print(dated[qty == "gap", .(Arm, version, p)])
+print(dated.diff, digits = 3)
+
+# 방문 때만 상태를 아는 Markov 모형 (Kay 1986; Andersen, Hansen, Keiding 1991): 전이율은 계획된 방문 (3, 6, 12개월) 사이에서 일정하고, 기간에 따른 변화는 두 사망률에 공통
+cut <- c(0.25, 0.5, 1)
+len <- diff(c(0, cut, m / yr))
+panel.fit <- mclapply(cir, function(x) {
+  d <- as.data.frame(panel[Arm == x])
+  f <- msm(state ~ year, subject = id, data = d, qmatrix = rbind(c(0, 1, 0.2), c(1, 0, 0.5), 0), deathexact = 3, censor = 9, censor.states = 1:2, pci = cut, center = FALSE,
+           constraint = setNames(rep(list(c(1, 2, 3, 2)), 3), c("timeperiod[0.25,0.5)", "timeperiod[0.5,1)", "timeperiod[1,Inf)")), control = list(fnscale = 2000, maxit = 2000))
+  p0 <- panel[Arm == x, state[1] == 1, by = id][, mean(V1)]
+  set.seed(match(x, cir))
+  b <- rbind(f$estimates, mvtnorm::rmvnorm(2000, f$estimates, f$covmat)) # 첫 행은 추정값, 나머지는 신뢰구간을 위한 표본
+  p <- c(p0, rbinom(2000, uniqueN(d$id), p0) / uniqueN(d$id))
+  r <- sapply(seq_len(nrow(b)), function(i) {
+    Q <- lapply(seq_along(len), function(j) { q <- exp(b[i, 1:4] + (j > 1) * b[i, 4 * max(j - 1, 1) + 1:4]); rbind(c(-q[1] - q[2], q[1], q[2]), c(q[3], -q[3] - q[4], q[4]), 0) }) # 1>2, 1>3, 2>1, 2>3
+    now <- c(p[i], 1 - p[i], 0)
+    time <- 0
+    for (j in seq_along(len)) {
+      M <- MatrixExp(rbind(cbind(Q[[j]], c(1, 0, 0)), 0), len[j]) # 마지막 열: 이 기간에 정상으로 지낸 시간의 기댓값
+      time <- time + sum(now * M[1:3, 4])
+      now <- as.numeric(now %*% M[1:3, 1:3])
+    }
+    P <- lapply(seq_along(len), function(j) MatrixExp(Q[[j]], min(len[j], 1))) # 계획된 방문 간격 (3, 3, 6개월, 그 뒤 매년) 의 전이확률
+    c(mean = time, true = p[i] * exp(sum(sapply(seq_along(len), function(j) Q[[j]][1, 1] * len[j]))), planned = p[i] * P[[1]][1, 1] * P[[2]][1, 1] * P[[3]][1, 1] * P[[4]][1, 1]^3 * sum(P[[4]][1, 1:2]))
+  })
+  list(r = r, conv = f$opt$convergence, m2ll = f$minus2loglik)
+}, mc.cores = 2) %>% setNames(cir)
+ci <- function(r) data.table(qty = rownames(r), value = r[, 1], lo = apply(r[, -1], 1, quantile, 0.025), hi = apply(r[, -1], 1, quantile, 0.975))
+seen <- rbind(rbindlist(lapply(panel.fit, function(z) ci(z$r)), idcol = "Arm"), data.table(Arm = "Prednisone versus placebo", ci(panel.fit$Prednisone$r - panel.fit$Placebo$r)))
+print(seen, digits = 3)
+print(sapply(panel.fit, function(z) c(convergence = z$conv, minus2loglik = z$m2ll)))
+
+# 연속된 두 방문의 비교: 정상인 방문 다음의 방문에서 낮을 odds 가 과거에 따라 다른지. 방문 사이의 상태에 대한 가정이 필요 없음
+pair <- visit[low == 0 & !is.na(next.low) & day + gap <= m]
+memory <- lapply(cir, function(x) lapply(c(time = "ns(day, 3) + log(gap)", index = "ns(day, 3) + log(gap) + ns(index, 3)"), function(z) {
+  h <- summary(geepack::geeglm(as.formula(paste("next.low ~ returned +", z)), family = binomial, data = pair[Arm == x], id = id, corstr = "independence"))$coefficients["returned", ]
+  data.table(Arm = x, OR = exp(h[[1]]), lo = exp(h[[1]] - 1.96 * h[[2]]), hi = exp(h[[1]] + 1.96 * h[[2]]), p = h[[4]])
+}) %>% rbindlist(idcol = "adjusted")) %>% rbindlist()
+pair.n <- pair[, .(pairs = .N, patients = uniqueN(id), next.low = sum(next.low), index = as.numeric(median(index)), months = median(gap) / 30.4375), by = .(Arm, returned)][order(Arm, returned)]
+print(pair.n, digits = 3)
+print(memory, digits = 3)
 
 # 5. 임상 경로별 진폭 (사망을 재발 여부로 나눈 4상태) ------------------------------------------------
 path.name <- c("Disease-free for 5 years", "Alive after recurrence", "Died after recurrence", "Died, no earlier recurrence")
@@ -262,7 +374,7 @@ print(low, digits = 3)
 # 7. 모의실험 요약 ---------------------------------------------------------------------------
 sim <- lapply(list.files("results", "^sim_.*rds$", full.names = TRUE), readRDS) %>% rbindlist()
 sc.name <- c(A = "A. Markov, independent censoring", B = "B. Frailty, independent censoring", C = "C. Markov, state-dependent censoring", D = "D. Frailty, state-dependent censoring", E = "E. Trial patients, staggered entry", F = "F. Trial patients, dropout after recurrence")
-es.name <- c(naive = "Kaplan\u2013Meier on accumulated time", zt_marginal = "Zhao\u2013Tsiatis, common weights", zt_state = "Zhao\u2013Tsiatis, state-specific weights", os_marginal = "One-step, common weights", os_state = "One-step, state-specific weights", path = "Path integral", dr_marginal = "Doubly robust, common weights", dr_state = "Doubly robust, state-specific weights", dr_monotone = "Doubly robust, state-specific weights, rearranged")
+es.name <- c(naive = "Kaplan\u2013Meier on accumulated time", zt_marginal = "Zhao\u2013Tsiatis, common weights", zt_state = "Zhao\u2013Tsiatis, state-specific weights", os_marginal = "One-step, common weights", os_state = "One-step, state-specific weights", path = est.name[["path"]], dr_marginal = "Doubly robust path sum, common weights", dr_state = "Doubly robust path sum, state-specific weights", dr_monotone = "Doubly robust path sum, state-specific weights, rearranged")
 sim.sum <- sim[estimator %in% names(es.name) & target %in% c("S52", "S130", "S208", "mean", "W1", "win"), .(reps = .N, bias = mean(est - true), sd = sd(est), rmse = sqrt(mean((est - true)^2)), cover = mean(abs(est - true) <= 1.96 * se), err = mean(est), bad = sum(!is.finite(est))), by = .(scenario, n, estimator, target)] # 정렬한 곡선 (dr_monotone) 은 표준오차가 없어 cover 도 NA
 mk.sum <- sim[estimator == "markov_check", .(reject = mean(est < 0.05), reps = .N), by = .(scenario, n)]
 print(mk.sum)
@@ -297,5 +409,5 @@ print(rel.c[, .(min = min(change), max = max(change), se = max(se)), by = target
 cat("non-finite estimates:", sum(sim.sum$bad), "\n")
 print(sim[target == "mean" & estimator %in% c("path", "dr_marginal")] %>% dcast(scenario + n + rep ~ estimator, value.var = "est") %>% .[, max(abs(path - dr_marginal))])
 
-saveRDS(list(toy = toy.out, covid = covid, covid.km = covid.km, covid.total = covid.total, covid.boot = covid.boot, covid.markov = cv.mk[c("at", "max", "p")], rel.common = rel.c, one.arm = one.arm, two.arm = two.arm, mono = mono, mono.diff = mono.diff, hazard = hazard, other = other, rel = rel, sim.flag = sim.flag, curve.max = curve.max, mono.shift = mono.shift, median = med.sum, amp = amp, sens = sens.tab, cond = cond, low = low, sim = sim.sum, markov.sim = mk.sum, stay = stay, markov = lapply(mk, `[`, c("at", "max", "p")), win.phase = chk), "results/estimates.rds")
+saveRDS(list(toy = toy.out, covid = covid, covid.km = covid.km, covid.total = covid.total, covid.boot = covid.boot, covid.markov = cv.mk[c("at", "max", "p")], rel.common = rel.c, one.arm = one.arm, two.arm = two.arm, mono = mono, mono.diff = mono.diff, hazard = hazard, hazard.period = hazard.period, part = part, part.common = part.common, free = free, divided = divided, dated = rbind(dated, dated.diff, fill = TRUE), seen = seen, pair.n = pair.n, memory = memory, other = other, rel = rel, sim.flag = sim.flag, curve.max = curve.max, mono.shift = mono.shift, median = med.sum, amp = amp, sens = sens.tab, cond = cond, low = low, sim = sim.sum, markov.sim = mk.sum, stay = stay, markov = lapply(mk, `[`, c("at", "max", "p")), win.phase = chk), "results/estimates.rds")
 source("report.R")

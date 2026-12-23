@@ -127,12 +127,13 @@ NumericMatrix real_recursion(NumericVector dL, IntegerVector r, NumericVector pi
 // lamC, riskC, poolC: output of censor_hazard.  The doubly robust estimator is computed as B_x(0) plus the weighted daily increments of
 // exp(iu A(0,d)) B(d).  Its influence function has three parts: the subject's own summand, the estimation of the transition
 // probabilities and the estimation of the censoring hazards (Supplement S7).
+// parts = true: also the doubly robust minus the plug-in estimate by type of transition, part[frequency, x, y] (the sum over x of Theorem 1).
 // [[Rcpp::export]]
 List phase_estimate(IntegerVector id, IntegerVector state, IntegerVector entry, IntegerVector exit, IntegerVector to, NumericVector a0,
                     int n, NumericVector Y, NumericVector dL, NumericVector pi0, NumericVector r, NumericMatrix c, LogicalVector absorbing,
-                    NumericVector lamC, NumericVector riskC, LogicalVector poolC, NumericVector u, int m, bool dr = true, bool infl = true, int threads = 1) {
+                    NumericVector lamC, NumericVector riskC, LogicalVector poolC, NumericVector u, int m, bool dr = true, bool infl = true, int threads = 1, bool parts = false) {
   int K = r.size(), nu = u.size(), S = state.size();
-  std::vector<cd> phi(nu), phiD(nu), IF(infl ? (size_t)n * nu : 1), IFD(dr && infl ? (size_t)n * nu : 1);
+  std::vector<cd> phi(nu), phiD(nu), IF(infl ? (size_t)n * nu : 1), IFD(dr && infl ? (size_t)n * nu : 1), part(dr && parts ? (size_t)nu * K * K : 1);
   const double *L = dL.begin(), *R = r.begin(), *C = c.begin(), *P0 = pi0.begin(), *U = u.begin(), *Yp = Y.begin(), *lc = lamC.begin(), *rc = riskC.begin();
   std::vector<int> I(id.begin(), id.end()), X(state.begin(), state.end()), E0(entry.begin(), entry.end()), F(exit.begin(), exit.end()), T(to.begin(), to.end()), pc(poolC.begin(), poolC.end());
   std::vector<double> A0(a0.begin(), a0.end()), occ(K * (m + 1), 0.0);
@@ -215,6 +216,14 @@ List phase_estimate(IntegerVector id, IntegerVector state, IntegerVector entry, 
       cd mean = 0;
       for (int i = 0; i < n; i++) mean += D[i] / (double)n;
       phiD[j] = mean;
+      if (parts) for (int x = 0; x < K; x++) for (int y = 0; y < K; y++) {
+        if (ab[x] || y == x) continue;
+        std::vector<cd> W(m + 1);
+        for (int d = 1; d <= m; d++) { double h = L[x + K * y + (size_t)K * K * d]; W[d] = W[d - 1]; if (h > 0) W[d] += mul(phase(uj * R[x] * d), xi(x, y, d)) * (h / Gx[x + K * (d - 1)]); }
+        cd v = 0;
+        for (int s = 0; s < S; s++) if (X[s] - 1 == x) { v -= mul(cs[s], W[F[s]] - W[E0[s]]); if (T[s] - 1 == y) v += jump[s]; }
+        part[j + (size_t)nu * (x + K * y)] = v / (double)n;
+      }
       if (infl) {
         // CC, KK: sums over the subjects at risk of censoring at the end of day d of cs and of the constant part of their future increments
         std::vector<cd> CC(K * (m + 2)), KK(K * (m + 2)), WC(K * (m + 1)), src(K * (m + 1)), tc(K * (m + 1)), tp(m + 1), PC(K * (m + 1));
@@ -259,10 +268,10 @@ List phase_estimate(IntegerVector id, IntegerVector state, IntegerVector entry, 
     }
   }
   auto vec = [](const std::vector<cd> &z) { ComplexVector v(z.size()); for (size_t i = 0; i < z.size(); i++) { v[i].r = z[i].real(); v[i].i = z[i].imag(); } return v; };
-  ComplexVector rIF = vec(IF), rIFD = vec(IFD);
+  ComplexVector rIF = vec(IF), rIFD = vec(IFD), rP = vec(part);
   if (infl) rIF.attr("dim") = Dimension(n, nu);
   if (infl && dr) rIFD.attr("dim") = Dimension(n, nu);
-  return List::create(_["phi"] = vec(phi), _["phi_dr"] = vec(phiD), _["IF"] = rIF, _["IF_dr"] = rIFD, _["occ"] = NumericVector(occ.begin(), occ.end()));
+  return List::create(_["phi"] = vec(phi), _["phi_dr"] = vec(phiD), _["IF"] = rIF, _["IF_dr"] = rIFD, _["part"] = rP, _["occ"] = NumericVector(occ.begin(), occ.end()));
 }
 
 // Simulate histories on the time grid.  H = K x K per-step transition probabilities; worsen[x,y] = 1 if the transition

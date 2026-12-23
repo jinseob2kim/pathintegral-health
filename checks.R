@@ -14,8 +14,8 @@ H <- matrix(c(0, .05, 0, .03, 0, 0, .005, .03, 0), 3)
 sim <- function(n, days, cens, frail = rep(1, n)) as.data.table(sim_history(sample(1:3, n, TRUE, c(.8, .2, 0)), H, matrix(c(0L, 0L, 0L, 0L, 0L, 0L, 1L, 1L, 0L), 3), frail, cens, dead, days))
 set.seed(1)
 s <- sim(300, 60L, c(.01, .01, 0))
-f <- phase_fit(s, 60L, r, dead, unit = .5)
-fs <- phase_fit(s, 60L, r, dead, unit = .5, by_state = TRUE)
+f <- phase_fit(s, 60L, r, dead, unit = .5, parts = TRUE)
+fs <- phase_fit(s, 60L, r, dead, unit = .5, by_state = TRUE, parts = TRUE)
 show("events:", s[, .N, by = .(state, to)][order(state, to), paste(state, to, N, sep = "/", collapse = " ")])
 
 # 1. Exact inversion against direct propagation without complex numbers
@@ -56,14 +56,15 @@ f0 <- phase_fit(s0, 60L, r, dead, unit = .5)
 emp <- s0[, sum(r[state] * (exit - entry)), by = id][, tabulate(V1 + 1, f0$N) / .N]
 ill <- matrix(c(0, 0, 0, 1, 0, 0, 0, 0, 0), 3) # number of transitions from well to ill
 fc <- phase_fit(s0, 60L, c(0, 0, 0), dead, cost = ill)
-show("5 no censoring, doubly robust vs empirical:", max(abs(f0$p_dr - emp)), " path integral vs empirical:", max(abs(cumsum(f0$p) - cumsum(emp))), " number of transitions:", max(abs(fc$p_dr - s0[, sum(state == 1 & to == 2), by = id][, tabulate(V1 + 1, fc$N) / .N])))
+show("5 no censoring, doubly robust vs empirical:", max(abs(f0$p_dr - emp)), " Markov path sum vs empirical:", max(abs(cumsum(f0$p) - cumsum(emp))), " number of transitions:", max(abs(fc$p_dr - s0[, sum(state == 1 & to == 2), by = id][, tabulate(V1 + 1, fc$N) / .N])))
 
-# 6. Theorem 3 (right-hand side) and the weighted phase sum with future amplitude 1 (Zhao-Tsiatis with one set of weights), patient by patient
+# 6. Theorem 1 (right-hand side, by type of transition) and the weighted phase sum with future amplitude 1 (Zhao-Tsiatis with one set of weights), patient by patient
 for (z in list(f, fs)) {
   dl <- array(z$dL, c(3, 3, 61))
   lam <- matrix(z$lamC, 3)
   at <- c(2, 9, 30)
   zt <- fft(zt_fit(z, z$a, refit = FALSE)$p, inverse = TRUE)[at]
+  move <- c("1>2", "1>3", "2>1", "2>3")
   v <- sapply(z$u[at] * .5, function(u) {
     B <- matrix(1i * 0, 3, 61)
     B[, 61] <- 1
@@ -75,18 +76,35 @@ for (z in list(f, fs)) {
     rowSums(sapply(split(s, s$id), function(h) {
       A <- 0
       G <- 1
-      total <- c(0i, 1)
+      total <- setNames(c(0i, 0, 0, 0, 1), c(move, "zt"))
       for (q in seq_len(nrow(h))) for (d in seq_len(h$exit[q] - h$entry[q]) + h$entry[q]) {
         x <- h$state[q]
         if (d > 1) G <- G * (1 - lam[x, d])
-        for (y in setdiff(1:3, x)) total[1] <- total[1] + exp(1i * u * (A + r[x])) / G * (B[y, d + 1] - B[x, d + 1]) * ((d == h$exit[q] && h$to[q] == y) - dl[x, y, d + 1])
-        total[2] <- total[2] + (exp(1i * u * (A + r[x])) - exp(1i * u * A)) / G
+        for (y in setdiff(1:3, x)) total[paste(x, y, sep = ">")] <- total[paste(x, y, sep = ">")] + exp(1i * u * (A + r[x])) / G * (B[y, d + 1] - B[x, d + 1]) * ((d == h$exit[q] && h$to[q] == y) - dl[x, y, d + 1])
+        total["zt"] <- total["zt"] + (exp(1i * u * (A + r[x])) - exp(1i * u * A)) / G
         A <- A + r[x]
       }
       total
     })) / z$n
   })
-  show("6", if (z$by_state) "state-specific" else "common", "weights: Theorem 3", max(Mod(z$phi_dr[at] - z$phi[at] - v[1, ])), " size of the term:", max(Mod(v[1, ])), " Zhao-Tsiatis as phase sum:", max(Mod(zt - v[2, ])))
+  show("6", if (z$by_state) "state-specific" else "common", "weights: Theorem 1", max(Mod(z$phi_dr[at] - z$phi[at] - colSums(v[move, ]))), " size of the term:", max(Mod(colSums(v[move, ]))), " Zhao-Tsiatis as phase sum:", max(Mod(zt - v["zt", ])))
+  show("  by type of transition, program versus slow calculation:", max(Mod(t(mvfft(z$part[, move] + 0i, inverse = TRUE)[at, ]) - v[move, ])), " sum of the parts at all thresholds:", max(abs(cumsum(rowSums(z$part) - z$p_dr + z$p))))
+  # the same parts at all thresholds without complex numbers (Supplement S6)
+  k <- -180:180 # b[x, k, d + 1]: probability that the outcome of the days d + 1, ..., 60 exceeds k, given state x after day d
+  b <- array(rep(k < 0, each = 3), c(3, 361, 61))
+  for (d in 60:1) for (x in 1:3) {
+    P <- dl[x, , d + 1]
+    P[x] <- 1 - sum(P)
+    b[x, , d] <- P %*% b[, pmax(seq_along(k) - r[x], 1), d + 1]
+  }
+  g <- z$soj[!dead[state], .(d = seq_len(exit - entry) + entry), by = .(id, state, entry, exit, to)]
+  g[, `:=`(A = cumsum(r[state]), G = cumprod(fifelse(d > 1, 1 - lam[cbind(state, d)], 1))), by = id]
+  real <- sapply(move, function(e) {
+    e <- as.integer(strsplit(e, ">")[[1]])
+    q <- g[state == e[1], .(w = sum(((d == exit & to == e[2]) - dl[e[1], e[2], d + 1]) / G)), by = .(d, A)]
+    sapply(seq_len(z$N) - 1, function(a) q[, sum(w * (b[cbind(e[2], a - A + 181, d + 1)] - b[cbind(e[1], a - A + 181, d + 1)]))]) / z$n
+  })
+  show("  by type of transition, program versus the formula without complex numbers, all thresholds:", max(abs(apply(z$part[, move], 2, cumsum) + real)), " size:", max(abs(real)))
 }
 
 # 7. Influence functions against the derivative with respect to the weight of single patients, and standard errors against the jackknife
@@ -98,7 +116,7 @@ weighted <- function(z, w, m) { # mean phase (plug-in, doubly robust) when patie
   one <- function(i) { # all patients use the weighted hazards; the mean over a single patient is that patient's own summand
     h <- q[id == i]
     a0 <- c(0, cumsum(z$r[h$state] * (h$exit - h$entry)))[seq_len(nrow(h))]
-    with(h, phase_estimate(rep(0L, nrow(h)), state, entry, exit, to, a0, 1L, na$Y, na$dL, as.numeric(1:K == state[1]), z$r, z$cost, z$absorbing, ch$lam, ch$risk, ch$pooled, z$u, m, TRUE, FALSE, 1))[c("phi", "phi_dr")]
+    with(h, phase_estimate(rep(0L, nrow(h)), state, entry, exit, to, a0, 1L, na$Y, na$dL, as.numeric(1:K == state[1]), z$r, z$cost, z$absorbing, ch$lam, ch$risk, ch$pooled, z$u, m, TRUE, FALSE))[c("phi", "phi_dr")]
   }
   v <- lapply(seq_len(z$n) - 1L, one)
   sapply(c("phi", "phi_dr"), function(x) colSums(do.call(rbind, lapply(v, `[[`, x)) * w) / sum(w))
@@ -112,7 +130,7 @@ for (b in c(FALSE, TRUE)) {
     v <- (weighted(z, 1 + h, 8L) - weighted(z, 1 - h, 8L)) / 2e-5 * z$n
     c(max(abs(back(v[, 1], z$N) - z$IF[i, ])), max(abs(back(v[, 2], z$N) - z$IF_dr[i, ])))
   }, mc.cores = cores) %>% simplify2array()
-  show("7 influence function vs numerical derivative,", if (b) "state-specific" else "common", "weights: path integral", max(e[1, ]), " doubly robust", max(e[2, ]), " size", max(abs(z$IF_dr[1:40, ])))
+  show("7 influence function vs numerical derivative,", if (b) "state-specific" else "common", "weights: Markov path sum", max(e[1, ]), " doubly robust", max(e[2, ]), " size", max(abs(z$IF_dr[1:40, ])))
 }
 h <- as.numeric(f$a > 30)
 jk <- mclapply(0:299, function(i) {
@@ -122,9 +140,9 @@ jk <- mclapply(0:299, function(i) {
   c(sum(a$p * h), sum(a$p_dr * h), sum(b$p_dr * h), sum(zt_fit(a, h)$p * h), sum(zt_fit(b, h)$p * h))
 }, mc.cores = cores) %>% simplify2array()
 se <- c(lin(f$p, f$IF, h)["se"], lin(f$p_dr, f$IF_dr, h)["se"], lin(fs$p_dr, fs$IF_dr, h)["se"], zt_fit(f, h)$se, zt_fit(fs, h)$se)
-show("  influence function / jackknife SE (path integral, doubly robust common and state-specific, Zhao-Tsiatis common and state-specific):", round(se / sqrt(299 / 300 * rowSums((jk - rowMeans(jk))^2)), 4))
+show("  influence function / jackknife SE (Markov path sum, doubly robust common and state-specific, Zhao-Tsiatis common and state-specific):", round(se / sqrt(299 / 300 * rowSums((jk - rowMeans(jk))^2)), 4))
 
-# 8. Proposition 2 with complete follow-up
+# 8. Proposition 4 with complete follow-up
 Hc <- matrix(c(0, .020, 0, .010, 0, 0, .0008, .0080, 0), 3)
 N <- nextn(2 * 260 + 1)
 phi <- rowSums(path_sum(c(rep(0, 9), rep(as.vector(Hc), 260)), r, matrix(0, 3, 3), c(.8, .2, 0), 2 * pi * (0:(N - 1)) / N, 260L))
@@ -146,7 +164,9 @@ z <- suppressWarnings(phase_fit(copy(q)[state == 1, `:=`(exit = 1L, to = 0L)], 3
 show("  nobody left under observation in an occupied state: reported probability", z$lost)
 z <- list(phase_fit(data.table(id = 0L, state = 1L, entry = 0L, exit = 1L, to = 2L), 1L, r, dead), phase_fit(data.table(id = 0L, state = 2:1, entry = 0:1, exit = 1:2, to = 1:0), 2L, c(1, 0, 0), dead))
 show("  total mass with a transition on the last day, and with a transient state of reward 0:", sapply(z, function(x) sum(x$p_dr)))
-# not Markov, dropout depends on the past: the path integral is right here, the doubly robust estimate with (wrong) common weights is not
+z <- list(phase_fit(data.table(id = 0:1, state = 1L, entry = 0L, exit = 2:3, to = c(2L, 0L)), 3L, c(0, 0), c(FALSE, TRUE), parts = TRUE), phase_fit(data.table(id = 0:1, state = 1L, entry = 0L, exit = 2:3, to = 0L), 3L, 1, FALSE, parts = TRUE))
+show("  parts by type of transition with one possible outcome, and without transitions: values x transitions", sapply(z, function(x) paste(dim(x$part), collapse = " x ")))
+# not Markov, dropout depends on the past: the Markov path sum is right here, the doubly robust estimate with (wrong) common weights is not
 g <- CJ(U = 0:1, L = 0:1) # known at entry; reward U on day 1, all patients in one state on day 2, reward L on day 3
 z <- lapply(1:4, function(i) {
   k <- if (g$U[i] == g$L[i]) 9 else 1 # of 10 patients still under observation after day 1
@@ -154,7 +174,7 @@ z <- lapply(1:4, function(i) {
   rbind(data.table(id, state = i, entry = 0L, exit = 1L, to = 5L), data.table(id, state = 5L, entry = 1L, exit = rep(2:1, c(k, 10 - k)), to = rep(c(6L + g$L[i], 0L), c(k, 10 - k))), data.table(id = id[1:k], state = 6L + g$L[i], entry = 2L, exit = 3L, to = 0L))
 }) %>% rbindlist()
 z <- phase_fit(z[order(id, entry)], 3L, c(0, 0, 1, 1, 0, 0, 1), rep(FALSE, 7))
-show("  true probabilities .25 .50 .25: path integral", round(z$p[1:3], 6), " doubly robust, common weights", round(z$p_dr[1:3], 6))
+show("  true probabilities .25 .50 .25: Markov path sum", round(z$p[1:3], 6), " doubly robust, common weights", round(z$p_dr[1:3], 6))
 
 # Zhao-Tsiatis estimator (1997), its improvement (Zhao and Tsiatis 1999, eq. 4) and one-step estimator of van der Laan and Hubbard (1999), with
 # variants: programs against slow calculations of the daily versions of the definitions (van der Laan and Hubbard 1999, p. 535 and eq. 6-12; Supplement S6), one threshold at a time,
@@ -367,4 +387,19 @@ z <- mclapply(1:600, function(b) {
   }), 1, quantile, c(0.025, 0.975))
   c(total95(x) - true95, q[1, ] <= true95 & true95 <= q[2, ])
 }, mc.cores = cores) %>% simplify2array()
-show("  total for 20 patients, 95th percentile", true95, "days: bias of path integral and doubly robust", paste(round(rowMeans(z)[1:2], 1), collapse = ", "), " coverage of the bootstrap interval (%)", paste(round(100 * rowMeans(z)[3:4], 1), collapse = ", "))
+show("  total for 20 patients, 95th percentile", true95, "days: bias of the Markov and the doubly robust path sum", paste(round(rowMeans(z)[1:2], 1), collapse = ", "), " coverage of the bootstrap interval (%)", paste(round(100 * rowMeans(z)[3:4], 1), collapse = ", "))
+
+# 13. Cirrhosis trial: recorded histories, treatment labels, states divided by the past, visit model (Supplement S7 and Tables 6, S10)
+a <- out.visit[version == "recorded", .(id, Arm, state, entry, exit, to)]
+show("13 histories rebuilt from the values at the visits (JM) and distributed histories (mstate):", if (isTRUE(all.equal(a, out.long[Trial == "Cirrhosis", .(id = as.integer(id), Arm, state, entry, exit, to)], check.attributes = FALSE))) "identical," else "DIFFERENT,", nrow(a), "periods,", uniqueN(a$id), "patients,", nrow(visit), "visits")
+show("  median months to the next visit after visits on days 0-45, 46-137, 138-274, 275-1826:", visit[!is.na(gap) & day <= m, .(v = median(gap) / 30.4375), keyby = cut(day, c(-1, 45, 137, 274, m))][, paste(round(v, 1), collapse = ", ")])
+data(csl, package = "timereg")
+arm.of <- function(d, x) unique(as.data.table(d)[, .(id = as.integer(id), x = as.character(get(x)))])[unique(visit[, .(id, Arm = as.character(Arm))]), on = "id", nomatch = NULL]
+show("  patients by arm in mstate and treatment code of JM (left) and timereg (right, 1 = placebo):")
+print(cbind(arm.of(prothro, "treat")[, .N, by = .(Arm, JM = x)][order(Arm)], arm.of(csl, "treat")[, .N, by = .(timereg.arm = Arm, timereg = x)][order(timereg.arm)]))
+near <- visit[day > 0][, .SD[which.min(abs(day - 91))], by = id][abs(day - 91) <= 45][visit[day == 0, .(id, base = index)], on = "id", nomatch = NULL]
+show("  mean change of the prothrombin index from entry to the visit closest to three months:", near[, .(v = mean(index - base), n = .N), by = Arm][, paste0(Arm, " ", round(v, 1), " (", n, " patients)", collapse = ", ")])
+z <- out.visit[, .(full = sum((exit - entry)[state == 1]) == m), by = .(version, id, Arm)][, .(k = sum(full)), by = .(id, Arm)][k > 0 & k < length(place)]
+show("  patients normal for all five years in some placements only:", z[, .N, by = Arm][, paste(Arm, N, collapse = ", ")], " first normal value on the day of death:", visit[low == 0, .SD[1], by = id][died & day == end, .N], " deaths within five years:", panel[state == 3, .N], " on the day of a visit:", panel[, sum(state == 3 & rowid(id, day) == 2)])
+show("  states divided by the past versus Kaplan-Meier and Aalen-Johansen estimates:", max(abs(est$divided[order(Arm, qty), value] - est$free[item == "free"][order(Arm, qty), value])))
+show("  Markov model for states seen only at visits, normal at every planned visit before five years and alive at five years:", est$seen[qty == "planned" & Arm != "Prednisone versus placebo", paste0(Arm, sprintf(" %.1f%% (%.1f to %.1f)", 100 * value, 100 * lo, 100 * hi), collapse = ", ")])

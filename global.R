@@ -1,7 +1,7 @@
 library(data.table);library(magrittr);library(jstable);library(survival);library(mstate)
 if (!file.exists("phase_path.cpp")) setwd("~/pathintegral-health")     # 다른 곳에 clone 했으면 그 폴더에서 실행
 
-# 공개 데이터: survival::colon (대장암 보조항암 RCT), mstate::prothr (간경변 prednisone RCT), data/Hazard2020_Example2_Data.csv (COVID-19 입원환자 53명)
+# 공개 데이터: survival::colon (대장암 보조항암 RCT), mstate::prothr 와 JM::prothro (간경변 prednisone RCT), data/Hazard2020_Example2_Data.csv (COVID-19 입원환자 53명)
 m <- 1826L                                                             # 두 임상시험의 관찰 기간 5년 (일)
 m.covid <- 28L                                                         # COVID-19 관찰 기간 (일)
 
@@ -13,7 +13,7 @@ a[, Arm := factor(rx, levels = c("Obs", "Lev", "Lev+5FU"), labels = c("Observati
 a[, `:=`(Male = sex, Age = age, Obstruction = obstruct, Perforation = perfor, Adherence = adhere, Nodes = nodes, Node4 = node4, Differentiation = differ, Extent = extent, Surgery_long = surg)]
 a[, Complete5y := as.integer(Death == 1 | Time_death >= m)]            # 5년 시점의 결과를 완전히 아는 환자
 
-## Prothr: 하루 안에 두 번 전이한 행은 하나로 합침 --------------------------------------------
+## Prothr (방문 때의 상태를 다음 방문까지 연장한 기록): 하루 안에 두 번 전이한 행은 하나로 합침 --------------------------------------------
 data(prothr, package = "mstate"); b <- as.data.table(as.data.frame(prothr))
 b <- b[, .(to = if (any(status == 1)) to[status == 1][1] else 0), by = .(id, Arm = treat, state = from, entry = Tstart, exit = Tstop)][order(id, entry, exit)]
 b[, skip := exit == entry & to > 0]                                    # x -> y -> z on one day is x -> z
@@ -68,3 +68,30 @@ out.long[, Arm := factor(as.character(Arm), levels = c("Observation", "Levamisol
 out.long.label <- jstable::mk.lev(out.long[, .(Trial = factor(Trial), Arm, state = factor(state), to = factor(to))])
 out.long.label[variable == "state", `:=`(var_label = "Health state", val_label = c("Disease-free / normal prothrombin / not ventilated", "After recurrence / low prothrombin / ventilated"))]
 out.long.label[variable == "to", `:=`(var_label = "Next state", val_label = c("End of observation", "Disease-free / normal prothrombin / not ventilated", "After recurrence / low prothrombin / ventilated", "Dead", "Discharged alive"))]
+
+## 간경변 방문별 측정값: 상태가 바뀐 날짜를 달리 정한 이력 (민감도 분석) ----------------------------------------
+# prothrombin 은 방문 때만 측정되었고, prothr 의 구간은 마지막 측정값을 다음 방문까지 연장한 기록임. 방문 사이의 실제 상태는 알 수 없음
+# JM::prothro 의 방문별 측정값에 같은 기준 (70% 미만 = 낮음) 을 적용하면 prothr 와 같은 이력이 됨. JM 의 치료군 표기는 mstate, timereg 와 반대여서 mstate 의 군을 사용
+data(prothro, package = "JM")
+visit <- as.data.table(prothro)[, .(id, day = as.integer(round(time * 365.25)), index = pro, low = as.integer(pro < 70))] %>%
+  merge(as.data.table(as.data.frame(prothr))[, .(Arm = factor(as.character(treat[1]), levels(out.long$Arm)), end = as.integer(max(Tstop)), died = any(status == 1 & to == 3)), by = .(id = as.integer(id))], by = "id") %>%
+  .[order(id, day)]
+visit[, `:=`(prev = shift(day), old = shift(low), gap = shift(day, -1L) - day, next.low = shift(low, -1L), returned = as.integer(low == 0 & cumsum(low) > 0)), by = id]
+
+# 변화가 일어난 위치: 이전 방문 다음 날 (0) 부터 변화를 발견한 방문 (1) 까지. c(정상 -> 낮음, 낮음 -> 정상)
+place <- list(recorded = c(1, 1), middle = c(0.5, 0.5), early = c(0, 0), most = c(1, 0), least = c(0, 1))
+out.visit <- lapply(names(place), function(k) {
+  x <- visit[is.na(old) | low != old]
+  x[, entry := fifelse(is.na(old), 0L, as.integer(pmax(prev + 1, ceiling(prev + place[[k]][1 + old] * (day - prev)))))]
+  x[, `:=`(exit = shift(entry, -1L, fill = end[1]), to = shift(low + 1L, -1L, fill = fifelse(died[1], 3L, 0L))), by = id]
+  x[, .(version = k, id, Arm, state = low + 1L, entry, exit, to)]
+}) %>% rbindlist()
+out.visit[, skip := exit == entry & to > 0][, to := fifelse(shift(skip, -1L, fill = FALSE), shift(to, -1L, fill = 0L), to), by = .(version, id)]
+out.visit <- out.visit[skip == FALSE & entry <= m][exit > m | entry == m, `:=`(exit = m, to = 0L)][, skip := NULL][order(version, id, entry, exit)]
+out.visit[, later := as.integer(seq_len(.N) > 1), by = .(version, id)]   # 상태가 한 번 이상 바뀐 뒤의 기간
+# 과거로 나눈 상태: 1 = 처음부터 정상, 2 = 처음부터 낮음, 3 = 한 번 이상 바뀐 뒤 정상, 4 = 한 번 이상 바뀐 뒤 낮음, 5 = 사망
+out.visit[, `:=`(state5 = state + 2L * later, to5 = fifelse(to == 0L, 0L, fifelse(to == 3L, 5L, to + 2L)))]
+
+# 방문 때만 상태를 아는 Markov 모형 (msm) 의 입력, 5년에서 절단. 1 = 정상, 2 = 낮음, 3 = 사망, 9 = 생존하지만 상태를 모름. 방문 당일의 사망은 반나절 뒤로 둠
+panel <- rbind(visit[day <= m, .(id, Arm, day, state = low + 1)], unique(visit[, .(id, Arm, day = pmin(end, m), state = fifelse(died & end <= m, 3, 9))]))[order(id, day, state)]
+panel <- panel[!(state == 9 & duplicated(panel, by = c("id", "day")))][, year := (day + 0.5 * (state == 3 & rowid(id, day) == 2)) / 365.25]
