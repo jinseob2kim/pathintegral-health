@@ -1,0 +1,10 @@
+# reference PDFs are copyrighted and stay local
+*.pdf
+ref/
+
+# R and compiler files
+.Rhistory
+.RData
+.Rproj.user/
+*.o
+*.so
